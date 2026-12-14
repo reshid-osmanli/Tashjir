@@ -7,7 +7,7 @@
 'use client';
 
 import { toArabicDigits } from '@/lib/utils/arabic-numbers';
-import { confirmAction } from '@/lib/ui/confirm-store';
+import { areConfirmationsEnabled, confirmAction, setConfirmationsEnabled } from '@/lib/ui/confirm-store';
 import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_APP_SETTINGS,
@@ -32,16 +32,24 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<LocalAppSettings>(DEFAULT_APP_SETTINGS);
   const [documents, setDocuments] = useState<DocumentIndexEntry[]>([]);
   const [message, setMessage] = useState('');
+  const [confirmationsEnabled, setConfirmationsEnabledState] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setSettings(readStoredSettings());
+    setConfirmationsEnabledState(areConfirmationsEnabled());
     setDocuments(listDocuments());
   }, []);
 
   const update = <K extends keyof LocalAppSettings>(key: K, value: LocalAppSettings[K]) => {
     setSettings((current) => ({ ...current, [key]: value }));
     setMessage('');
+  };
+
+  const updateConfirmations = (enabled: boolean) => {
+    setConfirmationsEnabledState(enabled);
+    setConfirmationsEnabled(enabled);
+    setMessage(enabled ? 'تم تفعيل نوافذ التأكيد.' : 'تم إيقاف نوافذ التأكيد؛ ستنفذ العمليات مباشرة.');
   };
 
   const save = () => {
@@ -52,6 +60,7 @@ export default function SettingsPage() {
   const reset = () => {
     setSettings(DEFAULT_APP_SETTINGS);
     saveStoredSettings(DEFAULT_APP_SETTINGS);
+    updateConfirmations(false);
     setMessage('تمت استعادة الإعدادات الافتراضية.');
   };
 
@@ -195,6 +204,18 @@ export default function SettingsPage() {
             حفظ الإعدادات
           </button>
         </div>
+      </Card>
+
+      <Card title="تأكيد العمليات">
+        <p className="mb-3 text-xs leading-relaxed text-stone-600">
+          هذا الخيار متوقف افتراضيا لتسريع العمل. عند إيقافه تنفّذ عمليات الحذف والنقل والدمج واللصق مباشرة، مع بقاء التراجع حيث تدعمه العملية.
+        </p>
+        <Toggle
+          label="إظهار نوافذ التأكيد قبل العمليات"
+          description={confirmationsEnabled ? 'مفعّل: ستظهر نافذة عند العمليات التي تطلب تأكيدا.' : 'متوقف: لن تظهر نافذة تأكيد؛ تنفّذ العمليات مباشرة.'}
+          checked={confirmationsEnabled}
+          onChange={updateConfirmations}
+        />
       </Card>
 
       <Card title="سلّم درجات قوة الوجه">
