@@ -40,8 +40,7 @@ import {
 import { SelectionContextMenu, type ContextMenuState } from './SelectionContextMenu';
 import { SelectionFocusCard } from './SelectionFocusCard';
 import type { ClassicLine, ClassicReaderChip } from '@/lib/tashjeer/classic-tashjeer';
-import { moveLineToIndex } from '@/lib/tashjeer/manual-links';
-import { manualLineOrderKey } from '@/lib/tashjeer/manual-links';
+import { manualLineOrderKey, moveLineToIndex } from '@/lib/tashjeer/manual-links';
 import { readEngineSettings, saveEngineSettings } from '@/lib/tashjeer/engine-settings';
 import { lineOrderIsFiltered } from '@/lib/editor/line-order-filter';
 import { describeLineOrderMove } from '@/lib/editor/line-drag-geometry';
@@ -60,6 +59,7 @@ interface CanvasLineOrderGesture {
   startY: number;
   started: boolean;
   timer: number | null;
+  previousTouchAction: string;
   element: SVGGElement;
 }
 
@@ -94,7 +94,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     const active = lineOrderGesture.current;
     if (active?.timer !== null && active?.timer !== undefined) window.clearTimeout(active.timer);
     if (lineOrderRaf.current !== null) window.cancelAnimationFrame(lineOrderRaf.current);
-    if (active) active.element.style.touchAction = '';
+    if (active) active.element.style.touchAction = active.previousTouchAction;
   }, []);
   const [showSymbols, setShowSymbols] = useState(false);
   useEffect(() => {
@@ -386,7 +386,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     if (lineOrderRaf.current !== null) window.cancelAnimationFrame(lineOrderRaf.current);
     lineOrderRaf.current = null;
     pendingLineOrderPreview.current = null;
-    active.element.style.touchAction = '';
+    active.element.style.touchAction = active.previousTouchAction;
     if (releaseCapture && active.element.hasPointerCapture(active.pointerId)) {
       active.element.releasePointerCapture(active.pointerId);
     }
@@ -426,6 +426,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       startY,
       started: false,
       timer: null,
+      previousTouchAction: event.currentTarget.style.touchAction,
       element: event.currentTarget,
     };
     lineOrderGesture.current = active;
