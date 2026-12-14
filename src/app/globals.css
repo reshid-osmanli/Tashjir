@@ -1441,3 +1441,22 @@
   .editor-ayah-navigator label select { max-width: 100%; }
   .editor-ayah-navigator > div.relative { flex-basis: 100%; max-width: none; margin-inline-start: 0; }
 }
+
+
+@layer utilities {
+  .dashboard-nav-link--compact:hover,
+  .dashboard-nav-link--compact:focus-visible {
+    color: var(--color-primary-800);
+    background: var(--color-select-bg);
+    border-color: var(--color-select-line);
+    outline-offset: 2px;
+  }
+  .editor-selection-breadcrumb {
+    min-height: 2rem;
+    border-color: var(--color-line);
+    background: color-mix(in srgb, var(--color-page-alt) 72%, var(--color-panel));
+  }
+  .editor-selection-breadcrumb :is(span, a) {
+    line-height: 1.55;
+  }
+}
