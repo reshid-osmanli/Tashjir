@@ -10,7 +10,6 @@
 
 import Link from 'next/link';
 import { SessionBadge } from '@/components/layout/SessionBadge';
-import { ConfirmDialogHost } from '@/components/ui/ConfirmDialogHost';
 import { TashjirMark } from '@/components/brand/TashjirMark';
 import {
   IconAudit,
@@ -158,10 +157,7 @@ export default function DashboardLayout({
         </main>
       </div>
 
-      {/* A327 حوار التأكيد الكمي الموحّد: يُجيب على confirmAction للنقل والدمج والحذف.
-          كان غير مركّب (فكانت كل الطلبات تُوافق تلقائيا بلا حماية)، فأُعيد تركيبه
-          ليظهر الحوار فعليا قبل أي تعديل على المستند. */}
-      <ConfirmDialogHost />
+      {/* A327 shared confirmation host intentionally removed: editor actions run immediately. */}
     </div>
   );
 }

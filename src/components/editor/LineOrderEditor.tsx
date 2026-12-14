@@ -106,6 +106,7 @@ export function LineOrderEditor({ classic, dragConfig }: { classic: ClassicTashj
   const multiSelection = useEditorStore((s) => s.multiSelection);
   const setMultiSelection = useEditorStore((s) => s.setMultiSelection);
   const requestDeleteItems = useEditorStore((s) => s.requestDeleteItems);
+  const saveVariantOrderRanks = useEditorStore((s) => s.setVariantOrderRanks);
   const isFiltered = lineOrderIsFiltered(filter, document);
   const config = useMemo(() => resolveLineDragConfig(dragConfig), [dragConfig]);
 
@@ -518,6 +519,19 @@ export function LineOrderEditor({ classic, dragConfig }: { classic: ClassicTashj
       header={
         <div className="px-1 py-1.5">
           <p className="text-[11px] text-stone-600">اسحب الصف لتغيير الترتيب فورًا؛ ↳ للدمج فقط. Enter/Space للسحب بلوحة المفاتيح، Alt+↑/↓ للنقل، Esc للإلغاء، Ctrl+Z للتراجع.</p>
+          {document?.lineOrder?.length ? <button data-ui-id="A2213" type="button" disabled={saving} className="mt-1 rounded border border-indigo-300 bg-indigo-50 px-2 py-1 text-[11px] font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-40" onClick={() => {
+            const ranked = new Set<string>();
+            const ranks: Array<{ variantId: string; rank: number }> = [];
+            for (const line of lines) {
+              if (!document.variants.some((variant) => variant.id === line.variantId) || ranked.has(line.variantId)) continue;
+              ranked.add(line.variantId);
+              ranks.push({ variantId: line.variantId, rank: ranks.length + 1 });
+            }
+            if (ranks.length) {
+              saveVariantOrderRanks(ranks);
+              setNotice(`حُفظ ترتيب ${ar(ranks.length)} مواضع للمحرك. سيستخدمه المحرك عند إعادة توليد الأسطر؛ يمكن التراجع بـ Ctrl+Z.`);
+            } else setNotice('لا توجد مواضع محفوظة في هذه الأسطر يمكن اعتماد ترتيبها للمحرك.');
+          }}>حفظ ترتيب المواضع كقاعدة للمحرك</button> : null}
           {multiSelection?.kind === 'LINE' && multiSelection.ids.length > 0 && (
             <div data-ui-id="A971" role="toolbar" aria-label="إجراءات التحديد المتعدد للأسطر"
               className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50/80 px-2 py-1.5">
