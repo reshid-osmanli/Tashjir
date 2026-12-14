@@ -383,17 +383,38 @@ function combineChips(first: ClassicReaderChip[], second: ClassicReaderChip[]): 
  * الأسطر المذكورة في الترتيب تأتي أولا بترتيبه، وما لم يذكر يبقى بعدها
  * بترتيب المحرك. الترتيب ينطبق على كل جهة (فوق/تحت) على حدة.
  */
-export function sortLinesByManualOrder(lines: ClassicLine[], lineOrder?: string[]): ClassicLine[] {
-  if (!lineOrder || lineOrder.length === 0) return lines;
+export function manualLineOrderKey(line: Pick<ClassicLine, 'side' | 'narratorIds'>): string {
+  const narratorIds = [...new Set(line.narratorIds)].filter(Boolean).sort();
+  return narratorIds.length ? `${line.side}:${narratorIds.join('|')}` : '';
+}
 
-  const rank = new Map(lineOrder.map((id, index) => [id, index]));
-  const listed = new Set(lineOrder);
+export function sortLinesByManualOrder(
+  lines: ClassicLine[],
+  lineOrder?: string[],
+  engineLineOrder?: string[],
+  engineLineOrderEnabled = false
+): ClassicLine[] {
+  const localIds = lineOrder ?? [];
+  const engineKeys = engineLineOrderEnabled ? (engineLineOrder ?? []) : [];
+  if (localIds.length === 0 && engineKeys.length === 0) return lines;
 
+  const localRank = new Map(localIds.map((id, index) => [id, index]));
+  const localListed = new Set(localIds);
+  const engineRank = new Map(engineKeys.map((key, index) => [key, index]));
   const withIndex = lines.map((line, index) => ({ line, index }));
+
   withIndex.sort((first, second) => {
-    const firstRank = rankOf(rank, listed, first.line);
-    const secondRank = rankOf(rank, listed, second.line);
-    if (firstRank !== secondRank) return firstRank - secondRank;
+    const firstLocal = localIds.length ? rankOf(localRank, localListed, first.line) : undefined;
+    const secondLocal = localIds.length ? rankOf(localRank, localListed, second.line) : undefined;
+    if (firstLocal !== undefined && secondLocal !== undefined && firstLocal !== secondLocal) {
+      return firstLocal - secondLocal;
+    }
+
+    const firstKey = manualLineOrderKey(first.line);
+    const secondKey = manualLineOrderKey(second.line);
+    const firstGlobal = firstKey && engineRank.has(firstKey) ? engineRank.get(firstKey)! : engineKeys.length;
+    const secondGlobal = secondKey && engineRank.has(secondKey) ? engineRank.get(secondKey)! : engineKeys.length;
+    if (firstGlobal !== secondGlobal) return firstGlobal - secondGlobal;
     return first.index - second.index;
   });
 
