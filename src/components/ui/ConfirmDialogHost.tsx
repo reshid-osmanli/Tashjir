@@ -8,20 +8,32 @@
 
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { formatImpact, useConfirmStore } from '@/lib/ui/confirm-store';
+import { useEffect, useRef, useState } from 'react';
+import { areConfirmationsEnabled, CONFIRMATION_PREFERENCE_EVENT, formatImpact, useConfirmStore } from '@/lib/ui/confirm-store';
 
 export function ConfirmDialogHost() {
   const pending = useConfirmStore((state) => state.pending);
   const resolve = useConfirmStore((state) => state.resolve);
   const setHostMounted = useConfirmStore((state) => state.setHostMounted);
+  const [enabled, setEnabled] = useState(() => areConfirmationsEnabled());
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setHostMounted(true);
-    return () => setHostMounted(false);
+    const refresh = () => setEnabled(areConfirmationsEnabled());
+    window.addEventListener(CONFIRMATION_PREFERENCE_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(CONFIRMATION_PREFERENCE_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+      setHostMounted(false);
+    };
   }, [setHostMounted]);
+
+  useEffect(() => {
+    if (!enabled && pending) resolve(true);
+  }, [enabled, pending, resolve]);
 
   useEffect(() => {
     if (!pending) return;
@@ -42,7 +54,7 @@ export function ConfirmDialogHost() {
     return () => { window.removeEventListener('keydown', onKey, true); previous?.focus(); };
   }, [pending, resolve]);
 
-  if (!pending) return null;
+  if (!enabled || !pending) return null;
 
   const danger = pending.tone !== 'default';
   const impacts = (pending.impacts ?? []).filter((item) => item.count > 0);

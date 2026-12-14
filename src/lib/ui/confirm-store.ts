@@ -49,6 +49,21 @@ interface ConfirmState {
   setHostMounted: (mounted: boolean) => void;
 }
 
+const CONFIRMATION_PREFERENCE_KEY = 'tashjeer:confirmations-enabled:v1';
+export const CONFIRMATION_PREFERENCE_EVENT = 'tashjeer:confirmations-preference-change';
+
+export function areConfirmationsEnabled(): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try { return window.localStorage.getItem(CONFIRMATION_PREFERENCE_KEY) === 'true'; }
+  catch { return false; }
+}
+
+export function setConfirmationsEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  window.localStorage.setItem(CONFIRMATION_PREFERENCE_KEY, enabled ? 'true' : 'false');
+  window.dispatchEvent(new Event(CONFIRMATION_PREFERENCE_EVENT));
+}
+
 let sequence = 0;
 
 export const useConfirmStore = create<ConfirmState>((set, get) => ({
@@ -89,6 +104,7 @@ export const useConfirmStore = create<ConfirmState>((set, get) => ({
  * Ctrl+Z يبقى متاحا للتراجع عن أي عملية بعد تنفيذها.
  */
 export function confirmAction(request: ConfirmRequest): Promise<boolean> {
+  if (!areConfirmationsEnabled()) return Promise.resolve(true);
   const state = useConfirmStore.getState();
   if (typeof window === 'undefined' || !state.hostMounted) {
     return Promise.resolve(true);

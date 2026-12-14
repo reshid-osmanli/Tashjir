@@ -6,12 +6,37 @@ import { ph3Document } from '../helpers/ph3-fixture';
 async function openOrder(page: Page) {
   const document = ph3Document();
   document.variants = []; document.links = [];
-  await page.addInitScript((doc) => localStorage.setItem('tashjeer:doc:v2:1004', JSON.stringify(doc)), document);
+  await page.addInitScript((doc) => {
+    localStorage.setItem('tashjeer:doc:v2:1004', JSON.stringify(doc));
+    localStorage.setItem('tashjeer:confirmations-enabled:v1', 'true');
+  }, document);
   await page.goto('/editor');
   await page.getByRole('button', { name: 'ترتيب الأسطر', exact: true }).click();
 }
 
+async function openCanvas(page: Page) {
+  const document = ph3Document();
+  document.variants = [];
+  document.links = [];
+  await page.addInitScript((doc) => localStorage.setItem('tashjeer:doc:v2:1004', JSON.stringify(doc)), document);
+  await page.goto('/editor');
+}
+
 const rows = (page: Page) => page.locator('[data-order-line-id]');
+const canvasLines = (page: Page) => page.locator('[data-ui-id="A1448"][data-line-id]');
+const canvasOrder = (page: Page) => canvasLines(page).evaluateAll((items) => items.map((item) => item.getAttribute('data-line-id')));
+
+async function pointOnCanvasLine(page: Page, index: number) {
+  return canvasLines(page).nth(index).evaluate((element) => {
+    const svg = element.ownerSVGElement!;
+    const box = (element as SVGGElement).getBBox();
+    const point = svg.createSVGPoint();
+    point.x = box.x + Math.max(12, Math.min(box.width - 12, box.width / 2));
+    point.y = Number(element.getAttribute('data-row-y'));
+    const screen = point.matrixTransform((element as SVGGElement).getScreenCTM()!);
+    return { x: screen.x, y: screen.y };
+  });
+}
 const order = (page: Page) => rows(page).evaluateAll((items) => items.map((item) => item.getAttribute('data-order-line-id')));
 const viewport = (page: Page) => page.locator('[data-ui-id="A123"] [data-ui-id="A1997"]');
 
@@ -52,6 +77,34 @@ async function confirmMove(page: Page) {
   await page.getByRole('button', { name: 'تأكيد', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 }
+
+test('A1448: السحب من السطر المرسوم يعيد الترتيب ويحفظه بلا حوار افتراضيا', async ({ page }) => {
+  await openCanvas(page);
+  await expect(canvasLines(page).first()).toBeVisible();
+  const before = await canvasOrder(page);
+  expect(before.length).toBeGreaterThan(3);
+
+  const source = await pointOnCanvasLine(page, 0);
+  const target = await pointOnCanvasLine(page, 3);
+  await page.mouse.move(source.x, source.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x, target.y + 24, { steps: 8 });
+  await expect(page.locator('[data-line-order-drop-indicator="true"]')).toBeVisible();
+  await page.mouse.up();
+
+  await expect.poll(() => canvasOrder(page)).not.toEqual(before);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  const after = await canvasOrder(page);
+  expect(after).toHaveLength(before.length);
+  expect(new Set(after).size).toBe(before.length);
+  expect(after.indexOf(before[0])).toBeGreaterThan(0);
+
+  const saved = await page.evaluate(() => {
+    const doc = JSON.parse(localStorage.getItem('tashjeer:doc:v2:1004') || '{}');
+    return doc.lineOrder;
+  });
+  expect(saved).toEqual(after);
+});
 
 test('الماوس: يبدأ بعد 7px بلا 350ms؛ المعاينة تتبع المؤشر بإزاحة المقبض', async ({ page }) => {
   await openOrder(page);

@@ -10,8 +10,18 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const stored = new Map<string, string>();
+
 beforeEach(() => {
-  vi.stubGlobal('window', {});
+  stored.clear();
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => stored.set(key, value),
+      removeItem: (key: string) => stored.delete(key),
+    },
+    dispatchEvent: vi.fn(),
+  });
 });
 
 afterEach(() => {
@@ -25,8 +35,16 @@ describe('confirmAction', () => {
     await expect(confirmAction({ title: 'حذف' })).resolves.toBe(true);
   });
 
-  it('مع مستضيف مركّب يُفتح الحوار ويبقى معلّقا حتى الإلغاء', async () => {
+  it('مع مستضيف مركّب لا يظهر أي حوار افتراضيا وتنفّذ العملية مباشرة', async () => {
     const { confirmAction, useConfirmStore } = await import('@/lib/ui/confirm-store');
+    useConfirmStore.getState().setHostMounted(true);
+    await expect(confirmAction({ title: 'حذف بلا تأكيد' })).resolves.toBe(true);
+    expect(useConfirmStore.getState().pending).toBeNull();
+  });
+
+  it('بعد تفعيل التأكيدات يُفتح الحوار ويبقى معلّقا حتى الإلغاء', async () => {
+    const { confirmAction, useConfirmStore, setConfirmationsEnabled } = await import('@/lib/ui/confirm-store');
+    setConfirmationsEnabled(true);
     useConfirmStore.getState().setHostMounted(true);
 
     const promise = confirmAction({ title: 'حذف الاختلاف', impacts: [{ label: 'وجه', count: 3 }], undoable: true });
@@ -43,7 +61,8 @@ describe('confirmAction', () => {
   });
 
   it('تأكيد المستخدم يُعيد true ويُغلق الحوار', async () => {
-    const { confirmAction, useConfirmStore } = await import('@/lib/ui/confirm-store');
+    const { confirmAction, useConfirmStore, setConfirmationsEnabled } = await import('@/lib/ui/confirm-store');
+    setConfirmationsEnabled(true);
     useConfirmStore.getState().setHostMounted(true);
     const promise = confirmAction({ title: 'نقل السطر' });
     useConfirmStore.getState().resolve(true);
@@ -58,7 +77,8 @@ describe('confirmAction', () => {
   });
 
   it('طلب جديد يُلغي الطلب المعلّق ولا يترك وعدا بلا جواب', async () => {
-    const { confirmAction, useConfirmStore } = await import('@/lib/ui/confirm-store');
+    const { confirmAction, useConfirmStore, setConfirmationsEnabled } = await import('@/lib/ui/confirm-store');
+    setConfirmationsEnabled(true);
     useConfirmStore.getState().setHostMounted(true);
     const first = confirmAction({ title: 'الأول' });
     const second = confirmAction({ title: 'الثاني' });

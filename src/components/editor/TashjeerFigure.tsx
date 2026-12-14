@@ -4,6 +4,7 @@
 // يكون ناتج المحرر في المتصفح هو نفسه الناتج الذي تفحصه الاختبارات وأدوات
 // التصدير. لو بقي الرسم داخل مكوّن المحرر لتعذّر التحقق منه إلا بمتصفح.
 
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { getCategoryColor } from '@/lib/tashjeer/color-system';
 import { interactionStateOf } from '@/lib/editor/interaction-state';
 import type { EditorSelection } from '@/types/tashjeer';
@@ -78,6 +79,12 @@ export function TashjeerFigure({
   pressedLineId = null,
   focusedLineId = null,
   interactive = true,
+  lineOrderDrag = null,
+  canReorderLines = false,
+  onLineReorderPointerDown,
+  onLineReorderPointerMove,
+  onLineReorderPointerUp,
+  onLineReorderPointerCancel,
   onLinePressed,
   onLinePressEnd,
   onLineFocus,
@@ -133,6 +140,12 @@ export function TashjeerFigure({
   focusedLineId?: string | null;
   /** عرض فقط (/quran): يعطّل كل تفاعل تحريري على السطر. */
   interactive?: boolean;
+  lineOrderDrag?: { lineId: string; offsetY: number; gapIndex: number; guideY: number } | null;
+  canReorderLines?: boolean;
+  onLineReorderPointerDown?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
+  onLineReorderPointerMove?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
+  onLineReorderPointerUp?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
+  onLineReorderPointerCancel?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
   onLinePressed?: (line: ClassicLine) => void;
   onLinePressEnd?: () => void;
   onLineFocus?: (line: ClassicLine) => void;
@@ -161,10 +174,18 @@ export function TashjeerFigure({
       <BoundaryMarkers boundaries={boundaries} layout={layout} />
 
       <g data-ui-id="A1443">
-        {classic.lines.map((line) => (
+        {classic.lines.map((line, lineOrderIndex) => (
           <ClassicLineShape data-ui-instance={String(line.id)}
             key={line.id}
             line={line}
+            lineOrderIndex={lineOrderIndex}
+            canReorder={canReorderLines}
+            dragOffsetY={lineOrderDrag?.lineId === line.id ? lineOrderDrag.offsetY : 0}
+            isReordering={lineOrderDrag?.lineId === line.id}
+            onReorderPointerDown={onLineReorderPointerDown}
+            onReorderPointerMove={onLineReorderPointerMove}
+            onReorderPointerUp={onLineReorderPointerUp}
+            onReorderPointerCancel={onLineReorderPointerCancel}
             fontSize={fontSize}
             showLabels={showLabels}
             showMadd={engine.showMaddColumn}
@@ -194,6 +215,13 @@ export function TashjeerFigure({
             onReaderClick={onReaderClick}
           />
         ))}
+        {lineOrderDrag && (
+          <line data-line-order-drop-indicator="true"
+            x1={viewBox.x + 12} x2={viewBox.x + viewBox.width - 12}
+            y1={lineOrderDrag.guideY} y2={lineOrderDrag.guideY}
+            stroke="#16a34a" strokeWidth={3} strokeLinecap="round"
+            strokeDasharray="12 5" pointerEvents="none" />
+        )}
 
         {classic.agreement && (
           <AgreementLine
@@ -397,6 +425,14 @@ function WordShape({
 
 function ClassicLineShape({
   line,
+  lineOrderIndex = 0,
+  canReorder = false,
+  dragOffsetY = 0,
+  isReordering = false,
+  onReorderPointerDown,
+  onReorderPointerMove,
+  onReorderPointerUp,
+  onReorderPointerCancel,
   fontSize,
   showLabels,
   showMadd,
@@ -423,6 +459,14 @@ function ClassicLineShape({
   onReaderClick,
 }: {
   line: ClassicLine;
+  lineOrderIndex?: number;
+  canReorder?: boolean;
+  dragOffsetY?: number;
+  isReordering?: boolean;
+  onReorderPointerDown?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
+  onReorderPointerMove?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
+  onReorderPointerUp?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
+  onReorderPointerCancel?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
   fontSize: number;
   showLabels: boolean;
   showMadd: boolean;
@@ -481,12 +525,17 @@ function ClassicLineShape({
       aria-disabled={isDisabled}
       data-interaction-state={state}
       data-line-selected={selected ? '1' : '0'}
+      data-line-order-index={lineOrderIndex}
+      data-line-order-dragging={isReordering ? 'true' : 'false'}
+      transform={isReordering ? `translate(0 ${dragOffsetY})` : undefined}
       onClick={isDisabled ? undefined : onClick}
       onMouseEnter={onHoverStart}
       onMouseLeave={onHoverEnd}
-      onPointerDown={isDisabled ? undefined : onPointerStart}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
+      onPointerDown={isDisabled ? undefined : (event) => { onPointerStart?.(); onReorderPointerDown?.(line, event); }}
+      onPointerMove={isDisabled ? undefined : (event) => onReorderPointerMove?.(line, event)}
+      onPointerUp={(event) => { onPointerEnd?.(); onReorderPointerUp?.(line, event); }}
+      onPointerCancel={(event) => { onPointerEnd?.(); onReorderPointerCancel?.(line, event); }}
+      onLostPointerCapture={(event) => onReorderPointerCancel?.(line, event)}
       onFocus={onFocusStart}
       onBlur={onFocusEnd}
       onKeyDown={(event) => {
@@ -497,8 +546,9 @@ function ClassicLineShape({
           (onActivate ?? onClick)();
         }
       }}
-      style={{ cursor: isDisabled ? 'not-allowed' : 'pointer', outline: 'none' }}
+      style={{ cursor: isDisabled ? 'not-allowed' : canReorder ? (isReordering ? 'grabbing' : 'grab') : 'pointer', outline: 'none', touchAction: canReorder ? 'pan-y' : undefined, opacity: isReordering ? 0.72 : undefined }}
       data-line-id={line.id}
+      data-row-y={line.rowY}
       data-lane={line.lane}
       data-entries={entries.length}
       data-variant-ids={[...new Set([line.variantId, ...entries.map((entry) => entry.variantId)])].join(' ')}
