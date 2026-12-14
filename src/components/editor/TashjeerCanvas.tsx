@@ -11,7 +11,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type WheelEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent } from 'react';
 import { useEditorStore } from '@/stores/editor-store';
 import { selectElement } from '@/lib/editor/selection-store';
 import { useAyahTashjeer } from '@/hooks/useAyahTashjeer';
@@ -40,9 +40,35 @@ import {
 import { SelectionContextMenu, type ContextMenuState } from './SelectionContextMenu';
 import { SelectionFocusCard } from './SelectionFocusCard';
 import type { ClassicLine, ClassicReaderChip } from '@/lib/tashjeer/classic-tashjeer';
+import { moveLineToIndex } from '@/lib/tashjeer/manual-links';
+import { manualLineOrderKey } from '@/lib/tashjeer/manual-links';
+import { readEngineSettings, saveEngineSettings } from '@/lib/tashjeer/engine-settings';
+import { lineOrderIsFiltered } from '@/lib/editor/line-order-filter';
+import { describeLineOrderMove } from '@/lib/editor/line-drag-geometry';
+import { confirmAction } from '@/lib/ui/confirm-store';
+import { toArabicDigits as ar } from '@/lib/utils/arabic-numbers';
 import type { VariantCategory } from '@/types';
 import type { EditorSelection, WordBox } from '@/types/tashjeer';
 import type { TransmissionCatalog } from '@/lib/transmissions/catalog';
+
+interface CanvasLineOrderGesture {
+  pointerId: number;
+  pointerType: string;
+  lineId: string;
+  startClientX: number;
+  startClientY: number;
+  startY: number;
+  started: boolean;
+  timer: number | null;
+  element: SVGGElement;
+}
+
+interface CanvasLineOrderPreview {
+  lineId: string;
+  offsetY: number;
+  gapIndex: number;
+  guideY: number;
+}
 
 interface TashjeerCanvasProps {
   /** حجم خط المصحف، قابل للضبط من شريط الأدوات */
@@ -58,6 +84,12 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
   // A1448: حالات الضغط والتركيز تُدار هنا فيبقى TashjeerFigure نقي الرسم.
   const [pressedLineId, setPressedLineId] = useState<string | null>(null);
   const [focusedLineId, setFocusedLineId] = useState<string | null>(null);
+  const [lineOrderDrag, setLineOrderDrag] = useState<CanvasLineOrderPreview | null>(null);
+  const [lineOrderNotice, setLineOrderNotice] = useState('');
+  const lineOrderGesture = useRef<CanvasLineOrderGesture | null>(null);
+  const lineOrderRaf = useRef<number | null>(null);
+  const pendingLineOrderPreview = useRef<CanvasLineOrderPreview | null>(null);
+  const suppressLineClick = useRef(false);
   const [showSymbols, setShowSymbols] = useState(false);
   useEffect(() => {
     const release = () => setPressedLineId(null);
@@ -134,6 +166,8 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
   }, [readingWindow]);
 
   const focusSegment = document?.readingWindow?.focusSegment ?? null;
+  const lineOrderFiltered = lineOrderIsFiltered(filter, document);
+  const canReorderLines = !readOnly && currentTool === 'select' && !lineOrderFiltered && classic.lines.length > 1;
 
   // يشمل هذا القائمة المحلية والقواعد العامة المشتقة؛ لذلك يتفاعل النقر
   // مع موضع القاعدة العامة كما يتفاعل مع الاختلاف الذي أضيف يدويا.
@@ -314,6 +348,189 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     panState.current = null;
   }, []);
 
+  // A1448 drag-and-drop: ترتيب مباشر من السطر المرسوم نفسه.
+  const lineDocumentY = (clientX: number, clientY: number): number | null => {
+    const svg = svgRef.current;
+    const matrix = svg?.getScreenCTM();
+    if (!svg || !matrix) return null;
+    const point = svg.createSVGPoint();
+    point.x = clientX;
+    point.y = clientY;
+    const viewPoint = point.matrixTransform(matrix.inverse());
+    return (viewPoint.y - pan.y) / zoom;
+  };
+
+  const gapForLineY = (lineId: string, y: number) => {
+    const remaining = classic.lines.filter((line) => line.id !== lineId);
+    let gapIndex = 0;
+    while (gapIndex < remaining.length && y > remaining[gapIndex]!.rowY) gapIndex += 1;
+    const guideY = gapIndex === 0
+      ? remaining[0]!.rowY - 18
+      : gapIndex === remaining.length
+        ? remaining[remaining.length - 1]!.rowY + 18
+        : (remaining[gapIndex - 1]!.rowY + remaining[gapIndex]!.rowY) / 2;
+    return { gapIndex, guideY };
+  };
+
+  const clearLineOrderGesture = (releaseCapture = true) => {
+    const active = lineOrderGesture.current;
+    if (!active) return;
+    lineOrderGesture.current = null;
+    if (active.timer !== null) window.clearTimeout(active.timer);
+    if (lineOrderRaf.current !== null) window.cancelAnimationFrame(lineOrderRaf.current);
+    lineOrderRaf.current = null;
+    pendingLineOrderPreview.current = null;
+    active.element.style.touchAction = '';
+    if (releaseCapture && active.element.hasPointerCapture(active.pointerId)) {
+      active.element.releasePointerCapture(active.pointerId);
+    }
+    setLineOrderDrag(null);
+  };
+
+  const startLineOrderDrag = (active: CanvasLineOrderGesture) => {
+    if (active.started || lineOrderGesture.current !== active) return;
+    active.started = true;
+    active.element.style.touchAction = 'none';
+    const { gapIndex, guideY } = gapForLineY(active.lineId, active.startY);
+    setLineOrderDrag({ lineId: active.lineId, offsetY: 0, gapIndex, guideY });
+    setLineOrderNotice('اسحب السطر إلى موضعه الجديد ثم أفلت لحفظ الترتيب.');
+  };
+
+  const onLineReorderPointerDown = (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => {
+    if (!canReorderLines || !event.isPrimary || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      if (lineOrderFiltered && !readOnly && currentTool === 'select') {
+        setLineOrderNotice('ألغِ تصفية الأسطر قبل تغيير ترتيبها حتى لا تختفي أسطر من الترتيب.');
+      }
+      return;
+    }
+    if (document?.lines?.some((saved) => saved.id === line.id && saved.locked)) {
+      setLineOrderNotice('هذا السطر مقفل ولا يمكن نقله.');
+      return;
+    }
+    const startY = lineDocumentY(event.clientX, event.clientY);
+    if (startY === null) return;
+    event.stopPropagation();
+    clearLineOrderGesture();
+    const active: CanvasLineOrderGesture = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType || 'mouse',
+      lineId: line.id,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startY,
+      started: false,
+      timer: null,
+      element: event.currentTarget,
+    };
+    lineOrderGesture.current = active;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* best-effort for older SVG implementations */ }
+    if (active.pointerType === 'touch') {
+      active.timer = window.setTimeout(() => startLineOrderDrag(active), 260);
+    }
+  };
+
+  const onLineReorderPointerMove = (_line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => {
+    const active = lineOrderGesture.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    const distance = Math.hypot(event.clientX - active.startClientX, event.clientY - active.startClientY);
+    if (!active.started) {
+      if (active.pointerType === 'touch') {
+        if (distance > 7) clearLineOrderGesture();
+        return;
+      }
+      if (distance <= 6) return;
+      startLineOrderDrag(active);
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const y = lineDocumentY(event.clientX, event.clientY);
+    if (y === null) return;
+    const { gapIndex, guideY } = gapForLineY(active.lineId, y);
+    pendingLineOrderPreview.current = { lineId: active.lineId, offsetY: y - active.startY, gapIndex, guideY };
+    if (lineOrderRaf.current === null) {
+      lineOrderRaf.current = window.requestAnimationFrame(() => {
+        lineOrderRaf.current = null;
+        if (pendingLineOrderPreview.current) setLineOrderDrag(pendingLineOrderPreview.current);
+      });
+    }
+  };
+
+  const onLineReorderPointerUp = (_line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => {
+    const active = lineOrderGesture.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    const wasDragging = active.started;
+    const finalY = lineDocumentY(event.clientX, event.clientY);
+    const finalGap = finalY === null ? null : gapForLineY(active.lineId, finalY);
+    const preview = pendingLineOrderPreview.current ?? lineOrderDrag;
+    const gapIndex = finalGap?.gapIndex ?? (preview?.lineId === active.lineId ? preview.gapIndex : null);
+    clearLineOrderGesture();
+    if (!wasDragging || gapIndex === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressLineClick.current = true;
+    window.setTimeout(() => { suppressLineClick.current = false; }, 0);
+
+    const beforeIds = classic.lines.map((item) => item.id);
+    const order = moveLineToIndex(beforeIds, active.lineId, gapIndex + 1);
+    if (beforeIds.every((id, index) => id === order[index])) {
+      setLineOrderNotice('السطر في موضعه بالفعل؛ لم يتغير الترتيب.');
+      return;
+    }
+    const affectedLocked = document?.lines?.some(
+      (saved) => saved.locked && order.indexOf(saved.id) !== beforeIds.indexOf(saved.id)
+    );
+    if (affectedLocked) {
+      setLineOrderNotice('يتأثر سطر مقفل بهذا النقل؛ لم يتغير أي ترتيب.');
+      return;
+    }
+
+    const description = describeLineOrderMove(beforeIds, order, active.lineId);
+    const applyMove = async () => {
+      const accepted = await confirmAction({
+        title: `نقل السطر ${ar(description.fromRank)} إلى الرتبة ${ar(description.rank)}؟`,
+        message: 'سيُحفظ الترتيب في هذا المستند، ويمكن التراجع عنه بواسطة Ctrl+Z.',
+        impacts: [{ label: 'أسطر متأثرة', count: description.affected }],
+        undoable: true,
+        confirmLabel: 'نقل السطر',
+        tone: 'default',
+      });
+      if (!accepted) { setLineOrderNotice('أُلغي نقل السطر.'); return; }
+      if (useEditorStore.getState().document !== document) {
+        setLineOrderNotice('تغير المستند أثناء النقل؛ لم يُطبق الترتيب.');
+        return;
+      }
+      useEditorStore.getState().setLineOrder(order, classic.lines);
+      const moved = classic.lines.find((item) => item.id === active.lineId);
+      if (moved) useEditorStore.getState().selectLine(moved.id, moved.variantId, moved.startPosition);
+      setLineOrderNotice(`تم نقل السطر إلى الرتبة ${ar(description.rank)} وحُفظ الترتيب. يمكنك التراجع بـ Ctrl+Z.`);
+    };
+    void applyMove();
+  };
+
+  const onLineReorderPointerCancel = (_line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => {
+    const active = lineOrderGesture.current;
+    if (active && active.pointerId === event.pointerId) {
+      clearLineOrderGesture();
+      setLineOrderNotice('أُلغي السحب؛ لم يتغير ترتيب الأسطر.');
+    }
+  };
+
+  const saveRenderedOrderAsEngineRule = () => {
+    if (!document?.lineOrder?.length) return;
+    const keys = [...new Set(classic.lines.map(manualLineOrderKey).filter(Boolean))];
+    if (keys.length < 2) {
+      setLineOrderNotice('لا تكفي مجموعات القراء المختلفة الظاهرة لإنشاء قاعدة عامة.');
+      return;
+    }
+    saveEngineSettings({ ...readEngineSettings(), manualLineOrder: keys, manualLineOrderEnabled: true });
+    setLineOrderNotice(`حُفظ ترتيب ${ar(keys.length)} مجموعات قراء كقاعدة عامة للمحرك، وستُستخدم في الآيات التي تتكرر فيها هذه المجموعات.`);
+  };
+
+  const disableRenderedOrderEngineRule = () => {
+    saveEngineSettings({ ...readEngineSettings(), manualLineOrderEnabled: false });
+    setLineOrderNotice('أُوقفت قاعدة الترتيب اليدوي العامة.');
+  };
+
   /** Enter/Space على A1448 يفعّل التحديد ولا يعكسه (النقر وحده يبدّل). */
   const activateLine = useCallback(
     (line: ClassicLine) => {
@@ -412,6 +629,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
 
   const handleLineClick = useCallback(
     (line: ClassicLine) => {
+      if (suppressLineClick.current) { suppressLineClick.current = false; return; }
       if (readOnly) return;
       if (line.source === 'MANUAL') {
         selectVariant(null);
@@ -547,6 +765,12 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
             pressedLineId={pressedLineId}
             focusedLineId={focusedLineId}
             interactive={!readOnly}
+            lineOrderDrag={lineOrderDrag}
+            canReorderLines={canReorderLines}
+            onLineReorderPointerDown={onLineReorderPointerDown}
+            onLineReorderPointerMove={onLineReorderPointerMove}
+            onLineReorderPointerUp={onLineReorderPointerUp}
+            onLineReorderPointerCancel={onLineReorderPointerCancel}
             onLinePressed={(line) => setPressedLineId(line.id)}
             onLinePressEnd={() => setPressedLineId(null)}
             onLineFocus={(line) => setFocusedLineId(line.id)}
@@ -563,6 +787,21 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
         </g>
       </svg>
 
+      {lineOrderNotice && (
+        <div role="status" aria-live="polite" className="absolute left-3 top-3 z-10 max-w-md rounded-lg border border-emerald-200 bg-white/95 px-3 py-2 text-xs text-emerald-900 shadow-sm">
+          <p>{lineOrderNotice}</p>
+          {document?.lineOrder?.length ? (
+            <div className="mt-1 flex gap-2">
+              <button type="button" onClick={saveRenderedOrderAsEngineRule} className="font-semibold underline">
+                حفظ هذا الترتيب كقاعدة للمحرك
+              </button>
+              <button type="button" onClick={disableRenderedOrderEngineRule} className="underline">
+                إيقاف القاعدة العامة
+              </button>
+            </div>
+          ) : null}
+        </div>
+      )}
       <CanvasLegend characterMarkingActive={!readOnly && currentTool === 'mark' && markingMode === 'CHARACTERS'} />
 
       {/* بطاقة معلومات مصغرة للعنصر المُوجَّه إليه، أعلى اللوحة (FR-ED-02.3) */}
