@@ -523,7 +523,7 @@ export function generateClassicTashjeer(
     appliedLinkIds = { merge: applied.appliedMergeIds, reference: applied.appliedReferenceIds };
   }
 
-  const ordered = sortLinesByManualOrder(lines, runtime.lineOrder);
+  const ordered = sortLinesByManualOrder(lines, runtime.lineOrder, engine.manualLineOrder, engine.manualLineOrderEnabled);
   if (ordered !== lines) {
     lines.length = 0;
     lines.push(...ordered);
