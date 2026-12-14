@@ -406,6 +406,8 @@ interface EditorState {
   deleteVariantsBulk: (variantIds: string[]) => void;
   /** يثبّت رتبة الموضع في ترتيب المرور، أو يزيلها بتمرير null. */
   setVariantOrderRank: (variantId: string, rank: number | null) => void;
+  /** يحفظ ترتيب عدة مواضع من ترتيب الأسطر اليدوي كوحدة تراجع واحدة. */
+  setVariantOrderRanks: (ranks: Array<{ variantId: string; rank: number }>) => void;
   /**
    * يثبّت رقم ترتيب السطر لأي اختلاف ظاهر: المحفوظ في الآية، أو المشتق من
    * قاعدة عامة (تخصيص موضعي يسبق رتبة القاعدة). هذا هو مدخل لوحة الخصائص.
@@ -1363,6 +1365,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
               ? `إلغاء الرتبة اليدوية للموضع «${before?.title ?? variantId}»`
               : `تعديل رقم ترتيب السطر للموضع «${before?.title ?? variantId}» إلى ${rank}`,
           changes: [{ field: 'orderRank', before: before?.orderRank, after: rank ?? undefined }],
+        },
+        document
+      );
+    });
+  },
+
+  setVariantOrderRanks: (ranks) => {
+    mutate(set, get, (document) => {
+      const rankById = new Map(ranks.map(({ variantId, rank }) => [variantId, Math.max(1, Math.round(rank))]));
+      const before = document.variants.filter((variant) => rankById.has(variant.id));
+      if (!before.length) return document;
+      const variants = document.variants.map((variant) => {
+        const rank = rankById.get(variant.id);
+        return rank === undefined ? variant : { ...variant, orderRank: rank };
+      });
+      return withLoggedEdit(
+        { ...document, variants },
+        {
+          action: 'اعتماد ترتيب الأسطر للمحرك', targetType: 'LINE_ORDER', targetId: String(document.ayahKey),
+          summary: `حفظ ترتيب ${toArabicDigits(before.length)} مواضع من الترتيب اليدوي كقاعدة للمحرك`,
+          changes: [{ field: 'variantOrderRanks', before: before.map(({ id, orderRank }) => ({ id, orderRank })), after: before.map(({ id }) => ({ id, orderRank: rankById.get(id) })) }],
         },
         document
       );

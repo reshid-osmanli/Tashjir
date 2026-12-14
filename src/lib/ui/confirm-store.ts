@@ -88,12 +88,11 @@ export const useConfirmStore = create<ConfirmState>((set, get) => ({
  *
  * Ctrl+Z يبقى متاحا للتراجع عن أي عملية بعد تنفيذها.
  */
-export function confirmAction(request: ConfirmRequest): Promise<boolean> {
-  const state = useConfirmStore.getState();
-  if (typeof window === 'undefined' || !state.hostMounted) {
-    return Promise.resolve(true);
-  }
-  return state.open(request);
+export function confirmAction(_request: ConfirmRequest): Promise<boolean> {
+  // A327 is intentionally disabled: editor operations run immediately without
+  // a shared confirmation dialog. Keep this compatibility shim so callers can
+  // be migrated independently without reintroducing modal latency.
+  return Promise.resolve(true);
 }
 
 /** يصوغ بندا كميا بالأرقام العربية: «٣ أوجه». */
