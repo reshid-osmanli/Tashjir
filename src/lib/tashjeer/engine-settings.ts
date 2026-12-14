@@ -63,6 +63,8 @@ export interface TashjeerEngineSettings {
   rowSpacing: number;
   /** معامل الفراغ بين النص وأول سطر (0.7–2). */
   textToTreeGap: number;
+  manualLineOrder?: string[];
+  manualLineOrderEnabled?: boolean;
 }
 
 export const ENGINE_SETTINGS_STORAGE_KEY = 'tashjeer:engine-settings:v2';
@@ -80,6 +82,8 @@ export const DEFAULT_ENGINE_SETTINGS: TashjeerEngineSettings = {
   showRuleUnderWord: true,
   rowSpacing: 1,
   textToTreeGap: 1,
+  manualLineOrder: [],
+  manualLineOrderEnabled: false,
 };
 
 export function normalizeEngineSettings(
@@ -111,6 +115,8 @@ export function normalizeEngineSettings(
     showRuleUnderWord: value?.showRuleUnderWord ?? DEFAULT_ENGINE_SETTINGS.showRuleUnderWord,
     rowSpacing: clampNumber(value?.rowSpacing, 0.7, 2, DEFAULT_ENGINE_SETTINGS.rowSpacing),
     textToTreeGap: clampNumber(value?.textToTreeGap, 0.7, 2, DEFAULT_ENGINE_SETTINGS.textToTreeGap),
+    manualLineOrder: normalizeManualLineOrder(value?.manualLineOrder),
+    manualLineOrderEnabled: value?.manualLineOrderEnabled === true && normalizeManualLineOrder(value?.manualLineOrder).length > 1,
   };
 }
 
@@ -145,6 +151,11 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
 function clampNumber(value: number | undefined, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, value));
+}
+
+function normalizeManualLineOrder(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((item): item is string => typeof item === 'string' && item.length > 0))].slice(0, 2000);
 }
 
 function isBrowser(): boolean {
