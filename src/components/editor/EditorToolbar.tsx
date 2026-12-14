@@ -104,7 +104,8 @@ export function EditorToolbar({
   const engine = useEngineSettings();
 
   return (
-    <div data-ui-id="A101" className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-stone-200 bg-white px-3 py-2">
+    <div data-ui-id="A101" className="editor-toolbar flex flex-col gap-2 border-b border-line bg-panel px-3 py-2.5">
+      <div className="editor-toolbar__row editor-toolbar__row--primary">
       {/* الأدوات */}
       <Group label="الأدوات" data-ui-id="A102">
         {TOOLS.map((tool) => (
@@ -156,7 +157,9 @@ export function EditorToolbar({
 
       <ClipboardControls />
       <HistoryControls />
+      </div>
 
+      <div className="editor-toolbar__row editor-toolbar__row--secondary">
       {/* العرض */}
       <Group data-ui-id="A752" label="العرض">
         <ToolButton data-ui-id="A753" title="تصغير (Ctrl+-)" onClick={zoomOut}>
@@ -278,8 +281,8 @@ export function EditorToolbar({
               title={`إظهار أو إخفاء ${CATEGORY_LABELS[category]}`}
               className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${
                 active
-                  ? 'border-stone-300 bg-stone-50 text-stone-800'
-                  : 'border-stone-200 bg-white text-stone-400'
+                  ? 'border-line-strong bg-page-alt text-ink-800'
+                  : 'border-line bg-panel text-ink-400'
               }`}
             >
               <span
@@ -294,8 +297,10 @@ export function EditorToolbar({
         })}
       </Group>
 
-      {/* اليسار: اللوحات والحفظ */}
-      <div className="ms-auto flex items-center gap-2">
+      </div>
+
+      {/* إجراءات المستند واللوحات */}
+      <div className="editor-toolbar__actions ms-auto flex items-center gap-2">
         <ToggleButton data-ui-id="A783"
           active={showVariantsPanel}
           title="لوحة الاختلافات (B)"
@@ -338,9 +343,7 @@ export function EditorToolbar({
           data-ui-id="A136"
           onClick={save}
           title="حفظ (Ctrl+S)"
-          className={`rounded-md px-3 py-1.5 text-sm font-medium text-white transition-colors ${
-            isDirty ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'
-          }`}
+          className={`editor-save-button rounded-md px-3 py-1.5 text-label font-semibold transition-colors ${isDirty ? 'is-dirty' : 'is-saved'}`}
         >
           {isDirty ? 'حفظ التغييرات' : 'محفوظ'}
         </button>
@@ -358,14 +361,14 @@ function round2(value: number): number {
 
 function Group({ label, children, ...attributes }: React.HTMLAttributes<HTMLDivElement> & { label: string }) {
   return (
-    <div {...attributes} className="flex items-center gap-1" role="group" aria-label={label}>
+    <div {...attributes} className="editor-toolbar__group flex items-center gap-1" role="group" aria-label={label} data-editor-group={label}>
       {children}
     </div>
   );
 }
 
 function Divider() {
-  return <span className="mx-1 h-6 w-px bg-stone-200" aria-hidden />;
+  return <span className="editor-toolbar__divider mx-1 h-6 w-px bg-line" aria-hidden />;
 }
 
 function ToolButton({
@@ -388,8 +391,8 @@ function ToolButton({
       disabled={disabled}
       className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         active
-          ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
-          : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+          ? 'border-primary-600 bg-primary-50 text-primary-800'
+          : 'border-line bg-card text-ink-700 hover:bg-hover'
       } ${className ?? ''}`}
     >
       {children}
