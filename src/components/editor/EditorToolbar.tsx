@@ -201,7 +201,7 @@ export function EditorToolbar({
             step={2}
             value={fontSize}
             onChange={(event) => onFontSizeChange(Number(event.target.value))}
-            className="h-1 w-24 accent-emerald-600"
+            className="h-1 w-24 accent-primary-600"
             aria-label="حجم خط المصحف"
           />
           <span className="w-7 text-center">{toArabicDigits(fontSize)}</span>
@@ -288,7 +288,7 @@ export function EditorToolbar({
               <span
                 className="inline-block h-2 w-2 rounded-full"
                 style={{
-                  backgroundColor: active ? getCategoryColor(category) : '#d6d3d1',
+                  backgroundColor: active ? getCategoryColor(category) : 'var(--color-ink-300)',
                 }}
               />
               {CATEGORY_LABELS[category]}
