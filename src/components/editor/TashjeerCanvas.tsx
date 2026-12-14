@@ -705,7 +705,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       : 'default';
 
   return (
-    <div data-ui-id="A111" className="relative h-full w-full overflow-auto bg-[#fdfaf2]">
+    <div data-ui-id="A111" className="editor-canvas relative h-full w-full overflow-auto bg-manuscript">
       <svg data-ui-id="A1431"
         ref={svgRef}
         role="img"

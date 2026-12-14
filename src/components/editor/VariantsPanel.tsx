@@ -234,7 +234,7 @@ export function VariantsPanel() {
   };
 
   return (
-    <aside data-ui-id="A114" className="flex h-full min-h-0 w-[340px] shrink-0 flex-col overflow-hidden border-s border-stone-200 bg-white">
+    <aside data-ui-id="A114" className="editor-side-panel editor-variants-panel flex h-full min-h-0 w-[340px] shrink-0 flex-col overflow-hidden border-s border-line bg-panel">
       <header data-ui-id="A1562" className="border-b border-stone-200 px-4 py-3">
         <div className="flex items-start justify-between gap-2">
           <div>

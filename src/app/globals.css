@@ -1248,3 +1248,207 @@
     transition: none;
   }
 }
+
+
+/* ==========================================================================
+ * 11. تحسين مساحة المحرر | EDITOR WORKSPACE REFINEMENT
+ * طبقة عرض فقط: لا تغيّر بيانات القراءة أو حسابات الإحداثيات أو هندسة SVG.
+ * ======================================================================== */
+@layer utilities {
+  .editor-workspace {
+    --editor-toolbar-surface: var(--color-panel);
+    --editor-panel-surface: var(--color-panel);
+    --editor-canvas-surface: var(--color-manuscript);
+    color: var(--color-ink);
+    isolation: isolate;
+  }
+  .editor-workspace [class~="bg-white"] { background-color: var(--editor-panel-surface); }
+  .editor-workspace [class~="bg-stone-50"],
+  .editor-workspace [class~="bg-stone-100"] { background-color: var(--color-page-alt); }
+  .editor-workspace [class~="border-stone-100"],
+  .editor-workspace [class~="border-stone-200"],
+  .editor-workspace [class~="border-stone-300"] { border-color: var(--color-line); }
+  .editor-workspace [class~="text-stone-900"] { color: var(--color-ink-900); }
+  .editor-workspace [class~="text-stone-800"] { color: var(--color-ink-800); }
+  .editor-workspace [class~="text-stone-700"] { color: var(--color-ink-700); }
+  .editor-workspace [class~="text-stone-600"] { color: var(--color-ink-600); }
+  .editor-workspace [class~="text-stone-500"] { color: var(--color-ink-500); }
+  .editor-workspace [class~="text-stone-400"] { color: var(--color-ink-400); }
+
+  .editor-toolbar {
+    flex: none;
+    gap: 0.625rem;
+    background: color-mix(in srgb, var(--color-panel) 96%, var(--color-parchment-100));
+    border-color: var(--color-line);
+  }
+  .editor-toolbar__row {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 0.625rem 0.875rem;
+    min-width: 0;
+  }
+  .editor-toolbar__row--primary {
+    padding-bottom: 0.625rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .editor-toolbar__row--secondary { align-items: center; gap: 0.5rem 0.875rem; }
+  .editor-toolbar__group {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.95rem 0.125rem 0;
+  }
+  .editor-toolbar__group::before {
+    content: attr(aria-label);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0.125rem;
+    color: var(--color-ink-400);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .editor-toolbar__divider {
+    align-self: center;
+    height: 1.75rem;
+    background: var(--color-line-strong);
+    opacity: 0.8;
+  }
+  .editor-toolbar button:not(:disabled),
+  .editor-toolbar a,
+  .editor-ayah-navigator button {
+    transition:
+      color var(--motion-fast) var(--ease-standard),
+      background-color var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .editor-toolbar button:focus-visible,
+  .editor-toolbar a:focus-visible,
+  .editor-ayah-navigator :is(button, input, select):focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .editor-toolbar button:not(:disabled):active { transform: translateY(1px); }
+  .editor-toolbar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-inline-start: auto;
+  }
+  .editor-save-button {
+    min-height: 2.125rem;
+    padding-inline: 0.9rem;
+    border: 1px solid var(--color-primary-700);
+    background: var(--color-primary-700);
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08);
+  }
+  .editor-save-button:hover { background: var(--color-primary-800); border-color: var(--color-primary-800); }
+  .editor-save-button.is-dirty { background: var(--color-brass-700); border-color: var(--color-brass-700); }
+  .editor-save-button.is-dirty:hover { background: var(--color-brass-800); }
+
+  .editor-ayah-navigator {
+    flex: none;
+    background: var(--color-page);
+    border-color: var(--color-line);
+    padding-inline: 1rem;
+  }
+  .editor-ayah-navigator label { min-height: 2rem; }
+  .editor-ayah-navigator .input {
+    min-height: 2rem;
+    border-color: var(--color-line-strong);
+    background: var(--color-card);
+  }
+
+  .editor-side-panel {
+    min-width: 0;
+    background: var(--editor-panel-surface);
+    border-color: var(--color-line);
+    box-shadow: inset 0 0 0 1px rgba(28, 25, 23, 0.015);
+    scrollbar-gutter: stable;
+  }
+  .editor-properties-panel { width: clamp(15.5rem, 19vw, 19rem); }
+  .editor-variants-panel { width: clamp(16.5rem, 21vw, 20rem); }
+  .editor-side-panel > header { background: var(--color-panel); }
+  .editor-side-panel section { border-color: var(--color-line); }
+  .editor-side-panel :is(input, select, textarea):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-select) 55%, transparent);
+    outline-offset: 1px;
+  }
+  .editor-canvas {
+    background: var(--editor-canvas-surface);
+    scrollbar-color: var(--color-ink-300) transparent;
+  }
+  .editor-canvas svg { display: block; }
+
+  .editor-workspace [class~="text-[10px]"],
+  .editor-workspace [class~="text-[11px]"] { font-size: 0.75rem; }
+  .editor-workspace [class~="text-[10px]"] { line-height: 1.55; }
+
+  .dashboard-sidebar .dashboard-nav-link {
+    min-height: 2.5rem;
+    border-radius: var(--radius-md);
+    border-inline-start: 2px solid transparent;
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard);
+  }
+  .dashboard-sidebar .dashboard-nav-link:hover,
+  .dashboard-sidebar .dashboard-nav-link:focus-visible {
+    background: var(--color-hover);
+    color: var(--color-ink-900);
+    border-inline-start-color: var(--color-brass-400);
+  }
+  .dashboard-sidebar .dashboard-nav-link svg {
+    color: var(--color-ink-400);
+    transition: color var(--motion-fast) var(--ease-standard);
+  }
+  .dashboard-sidebar .dashboard-nav-link:hover svg,
+  .dashboard-sidebar .dashboard-nav-link:focus-visible svg { color: var(--color-primary-700); }
+  .dashboard-nav-link--compact { white-space: nowrap; }
+}
+
+@media (max-width: 1279px) {
+  .editor-properties-panel { width: 15.5rem; }
+  .editor-variants-panel { width: 16.5rem; }
+}
+@media (max-width: 1023px) {
+  .editor-toolbar__row { gap: 0.5rem 0.625rem; }
+  .editor-toolbar__actions { margin-inline-start: 0; }
+  .editor-properties-panel { width: 15rem; }
+  .editor-variants-panel { width: 16rem; }
+}
+@media (max-width: 767px) {
+  .editor-toolbar { max-height: 34vh; overflow: auto; padding: 0.625rem 0.75rem; }
+  .editor-toolbar__row--primary { padding-bottom: 0.5rem; }
+  .editor-ayah-navigator { padding-inline: 0.75rem; }
+  .editor-ayah-navigator label { flex: 1 1 auto; }
+  .editor-ayah-navigator label select { max-width: 100%; }
+  .editor-ayah-navigator > div.relative { flex-basis: 100%; max-width: none; margin-inline-start: 0; }
+}
+
+
+@layer utilities {
+  .dashboard-nav-link--compact:hover,
+  .dashboard-nav-link--compact:focus-visible {
+    color: var(--color-primary-800);
+    background: var(--color-select-bg);
+    border-color: var(--color-select-line);
+    outline-offset: 2px;
+  }
+  .editor-selection-breadcrumb {
+    min-height: 2rem;
+    border-color: var(--color-line);
+    background: color-mix(in srgb, var(--color-page-alt) 72%, var(--color-panel));
+  }
+  .editor-selection-breadcrumb :is(span, a) {
+    line-height: 1.55;
+  }
+}

@@ -71,7 +71,7 @@ export default function DashboardLayout({
 }) {
   return (
     <div data-ui-id="A310" className="min-h-dvh bg-page">
-      <aside data-ui-id="A537" className="fixed inset-y-0 start-0 z-sticky hidden w-60 border-e border-line bg-panel lg:block">
+      <aside data-ui-id="A537" className="dashboard-sidebar fixed inset-y-0 start-0 z-sticky hidden w-60 border-e border-line bg-panel lg:block">
         <div className="flex h-[var(--layout-header)] items-center border-b border-line px-4">
           <Link href="/" data-ui-id="A328" data-ui-instance="desktop-brand" className="flex items-center gap-2.5 rounded-md" aria-label="التشجير — الرئيسية">
             <TashjirMark size={22} className="text-primary-700" />
@@ -99,7 +99,7 @@ export default function DashboardLayout({
                     <Link
                       href={item.href}
                       data-ui-id={item.uiId}
-                      className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-label text-ink-700 transition-colors hover:bg-hover hover:text-ink-900"
+                      className="dashboard-nav-link flex items-center gap-2.5 rounded-md px-2.5 py-2 text-label text-ink-700 transition-colors hover:bg-hover hover:text-ink-900"
                       style={{ transitionDuration: 'var(--motion-fast)' }}
                     >
                       <item.icon size={18} className="text-ink-400" />
@@ -142,7 +142,7 @@ export default function DashboardLayout({
                   <Link
                     href={item.href}
                     data-ui-id={item.uiId}
-                    className="flex items-center gap-1.5 rounded-md border border-line bg-card px-2.5 py-1.5 text-caption text-ink-600"
+                    className="dashboard-nav-link dashboard-nav-link--compact flex items-center gap-1.5 rounded-md border border-line bg-card px-2.5 py-1.5 text-caption text-ink-600"
                   >
                     <item.icon size={16} className="text-ink-400" />
                     {item.label}

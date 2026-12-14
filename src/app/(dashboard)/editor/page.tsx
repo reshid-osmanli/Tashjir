@@ -152,7 +152,7 @@ export default function EditorPage() {
   const { surahNumber, ayahNumber } = parseAyahKey(ayahKey);
 
   return (
-    <div data-ui-id="A020" className="-m-4 flex h-[calc(100dvh-73px)] flex-col overflow-hidden bg-stone-100 md:-m-6">
+    <div data-ui-id="A020" className="editor-workspace -m-4 flex h-[calc(100dvh-73px)] flex-col overflow-hidden bg-page-alt md:-m-6">
       {(!focusMode || revealedEdge === 'top') && (
         <div
           className={focusMode ? 'absolute inset-x-0 top-0 z-40 shadow-xl' : ''}
