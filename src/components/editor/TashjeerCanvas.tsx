@@ -90,6 +90,12 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
   const lineOrderRaf = useRef<number | null>(null);
   const pendingLineOrderPreview = useRef<CanvasLineOrderPreview | null>(null);
   const suppressLineClick = useRef(false);
+  useEffect(() => () => {
+    const active = lineOrderGesture.current;
+    if (active?.timer !== null && active?.timer !== undefined) window.clearTimeout(active.timer);
+    if (lineOrderRaf.current !== null) window.cancelAnimationFrame(lineOrderRaf.current);
+    if (active) active.element.style.touchAction = '';
+  }, []);
   const [showSymbols, setShowSymbols] = useState(false);
   useEffect(() => {
     const release = () => setPressedLineId(null);
@@ -787,9 +793,9 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
         </g>
       </svg>
 
-      {lineOrderNotice && (
+      {(lineOrderNotice || document?.lineOrder?.length) && (
         <div role="status" aria-live="polite" className="absolute left-3 top-3 z-10 max-w-md rounded-lg border border-emerald-200 bg-white/95 px-3 py-2 text-xs text-emerald-900 shadow-sm">
-          <p>{lineOrderNotice}</p>
+          <p>{lineOrderNotice || 'هذا المستند يحفظ ترتيب الأسطر يدويا؛ يمكنك اعتماد الترتيب كقاعدة عامة للمحرك.'}</p>
           {document?.lineOrder?.length ? (
             <div className="mt-1 flex gap-2">
               <button type="button" onClick={saveRenderedOrderAsEngineRule} className="font-semibold underline">
