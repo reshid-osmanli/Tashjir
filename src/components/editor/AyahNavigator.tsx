@@ -94,7 +94,7 @@ export function AyahNavigator({ ayahKey, onNavigate }: AyahNavigatorProps) {
   };
 
   return (
-    <div data-ui-id="A107" className="relative flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50 px-3 py-2">
+    <div data-ui-id="A107" className="editor-ayah-navigator relative flex flex-wrap items-center gap-2 border-b border-line bg-page px-3 py-2.5">
       <label className="flex items-center gap-1.5 text-xs text-stone-700">
         السورة
         <select
