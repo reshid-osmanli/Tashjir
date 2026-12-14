@@ -18,6 +18,7 @@ import {
   shiftLineInOrder,
   sortLinesByManualOrder,
   orderSnapshotOf,
+  manualLineOrderKey,
 } from '@/lib/tashjeer/manual-links';
 import type { ViewFilter, TashjeerLink, LineSegment } from '@/types/tashjeer';
 
@@ -209,6 +210,25 @@ describe('الترتيب اليدوي للأسطر', () => {
 
     expect(sorted[0].id).toBe(ids[ids.length - 1]);
     expect(sorted.slice(1).map((line) => line.id)).toEqual(ids.slice(0, -1));
+  });
+
+  it('قاعدة المحرك العامة تحفظ ترتيب مجموعات القراء لا معرّفات أسطر الآية', () => {
+    const { classic } = buildTashjeer();
+    const uniqueKeys = [...new Set(classic.lines.map(manualLineOrderKey).filter(Boolean))];
+    expect(uniqueKeys.length).toBeGreaterThan(1);
+
+    const expectedKeys = [...uniqueKeys].reverse();
+    const ordered = sortLinesByManualOrder(classic.lines, undefined, expectedKeys, true);
+    const actualKeys = [...new Set(ordered.map(manualLineOrderKey).filter(Boolean))];
+    expect(actualKeys.slice(0, expectedKeys.length)).toEqual(expectedKeys);
+  });
+
+  it('قاعدة المحرك العامة لا تؤثر عند إيقافها', () => {
+    const { classic } = buildTashjeer();
+    const expectedIds = classic.lines.map((line) => line.id);
+    const reversedKeys = [...new Set(classic.lines.map(manualLineOrderKey).filter(Boolean))].reverse();
+    const ordered = sortLinesByManualOrder(classic.lines, undefined, reversedKeys, false);
+    expect(ordered.map((line) => line.id)).toEqual(expectedIds);
   });
 
   it('ينقل سطرا إلى موضع جديد بإزاحة المتأثرين (إدخال لا استبدال)', () => {
