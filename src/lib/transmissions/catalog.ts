@@ -122,7 +122,9 @@ export function normalizeTransmissionCatalog(
       order: positiveInteger(imam.order, index + 1),
       slug: imam.slug || slugFromId(imam.id),
       // رمز الإمام: ما حفظه المشرف، وإلا بذرة المشروع، وإلا فراغ يظهر بالاسم.
-      symbol: imam.symbol ?? DEFAULT_IMAM_SYMBOLS[imam.id] ?? '',
+      symbol: migrateDefaultSymbol(
+        imam.symbol, imam.id, DEFAULT_IMAM_SYMBOLS, PREVIOUS_DEFAULT_IMAM_SYMBOLS
+      ),
     }))
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ar'));
 
@@ -133,7 +135,9 @@ export function normalizeTransmissionCatalog(
       order: positiveInteger(narrator.order, index + 1),
       legacyOrderInTayyibah: positiveInteger(narrator.legacyOrderInTayyibah, index + 1),
       slug: narrator.slug || slugFromId(narrator.id),
-      symbol: narrator.symbol ?? DEFAULT_NARRATOR_SYMBOLS[narrator.id] ?? '',
+      symbol: migrateDefaultSymbol(
+        narrator.symbol, narrator.id, DEFAULT_NARRATOR_SYMBOLS, PREVIOUS_DEFAULT_NARRATOR_SYMBOLS
+      ),
     }))
     .sort(
       (a, b) =>
