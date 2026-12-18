@@ -41,7 +41,8 @@ export function transferEntryToLine(
   sourceVariantId: string,
   sourceAlternativeId: string,
   targetFaceKey: string,
-  mode: EntryTransferMode
+  mode: EntryTransferMode,
+  renderedScope?: VariantAlternative['scope']
 ): EntryTransferResult {
   const reject = (error: string): EntryTransferResult => ({ document, error });
   const source = availableVariants.find((item) => item.id === sourceVariantId);
@@ -77,6 +78,7 @@ export function transferEntryToLine(
     ? {
         ...structuredClone(alternative),
         id: nextAlternativeId,
+        scope: structuredClone(renderedScope ?? alternative.scope),
         copiedFrom: alternative.id,
         source: 'editor',
         createdAt: now,
@@ -84,6 +86,7 @@ export function transferEntryToLine(
       }
     : {
         ...structuredClone(alternative),
+        scope: structuredClone(renderedScope ?? alternative.scope),
         source: 'editor',
         updatedAt: now,
       };
