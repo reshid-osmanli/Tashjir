@@ -934,7 +934,7 @@ function ClassicEntryShape({
       </text>
       <title>{`${sourceLabel}${entry.hasLocalOverride ? ' — متجاوز محليًا' : ''} — ${entry.ruleLabel} — ${entry.categoryLabel}${
         typeof entry.maddHarakat === 'number' ? ` — ${toArabicDigits(entry.maddHarakat)} حركات` : ''
-      }`}</title>
+      } — Ctrl + سحب: نسخ هذا الحكم وحده — Ctrl + Shift + سحب: نقل هذا الحكم وحده`}</title>
     </g>
   );
 }
