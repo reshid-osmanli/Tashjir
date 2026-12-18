@@ -20,6 +20,8 @@ import {
 } from '@/lib/tashjeer/branch-engine';
 import { getCategoryColor, getCategorySoftColor } from '@/lib/tashjeer/color-system';
 import { TashjeerFigure } from './TashjeerFigure';
+import { EngineOrderTraceDialog } from './EngineOrderTraceDialog';
+import { buildEngineOrderTrace } from '@/lib/tashjeer/order-trace';
 import { getNarratorsByTayyibah } from '@/lib/tashjeer/symbols';
 import { getImamsWithSymbols } from '@/lib/tashjeer/reader-symbols';
 import { getNarratorProfile } from '@/data/qiraat-data/narrator-profiles';
@@ -39,7 +41,7 @@ import {
 } from '@/lib/editor/selection-store';
 import { SelectionContextMenu, type ContextMenuState } from './SelectionContextMenu';
 import { SelectionFocusCard } from './SelectionFocusCard';
-import type { ClassicLine, ClassicReaderChip } from '@/lib/tashjeer/classic-tashjeer';
+import type { ClassicLine, ClassicLineEntry, ClassicReaderChip } from '@/lib/tashjeer/classic-tashjeer';
 import { manualLineOrderKey, moveLineToIndex } from '@/lib/tashjeer/manual-links';
 import { readEngineSettings, saveEngineSettings } from '@/lib/tashjeer/engine-settings';
 import { lineOrderIsFiltered } from '@/lib/editor/line-order-filter';
@@ -70,6 +72,28 @@ interface CanvasLineOrderPreview {
   guideY: number;
 }
 
+interface CanvasEntryTransferGesture {
+  pointerId: number;
+  mode: 'COPY' | 'MOVE';
+  sourceLineId: string;
+  sourceVariantId: string;
+  sourceAlternativeId: string;
+  startClientX: number;
+  startClientY: number;
+  started: boolean;
+  targetLineId: string | null;
+  targetFaceKey: string | null;
+  element: SVGGElement;
+}
+
+interface CanvasEntryTransferPreview {
+  mode: 'COPY' | 'MOVE';
+  sourceLabel: string;
+  x: number;
+  y: number;
+  targetLineId: string | null;
+}
+
 interface TashjeerCanvasProps {
   /** حجم خط المصحف، قابل للضبط من شريط الأدوات */
   fontSize?: number;
@@ -86,7 +110,10 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
   const [focusedLineId, setFocusedLineId] = useState<string | null>(null);
   const [lineOrderDrag, setLineOrderDrag] = useState<CanvasLineOrderPreview | null>(null);
   const [lineOrderNotice, setLineOrderNotice] = useState('');
+  const [showEngineOrderTrace, setShowEngineOrderTrace] = useState(false);
+  const [entryTransferPreview, setEntryTransferPreview] = useState<CanvasEntryTransferPreview | null>(null);
   const lineOrderGesture = useRef<CanvasLineOrderGesture | null>(null);
+  const entryTransferGesture = useRef<CanvasEntryTransferGesture | null>(null);
   const lineOrderRaf = useRef<number | null>(null);
   const pendingLineOrderPreview = useRef<CanvasLineOrderPreview | null>(null);
   const suppressLineClick = useRef(false);
@@ -95,6 +122,11 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     if (active?.timer !== null && active?.timer !== undefined) window.clearTimeout(active.timer);
     if (lineOrderRaf.current !== null) window.cancelAnimationFrame(lineOrderRaf.current);
     if (active) active.element.style.touchAction = active.previousTouchAction;
+    const entryTransfer = entryTransferGesture.current;
+    if (entryTransfer?.element.hasPointerCapture(entryTransfer.pointerId)) {
+      entryTransfer.element.releasePointerCapture(entryTransfer.pointerId);
+    }
+    entryTransferGesture.current = null;
   }, []);
   const [showSymbols, setShowSymbols] = useState(false);
   useEffect(() => {
@@ -181,6 +213,20 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     () => (document ? getEffectiveVariants(document) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [document, occurrences.key]
+  );
+
+  // تشخيص مقارنات الأسطر: نفس ترتيب الناتج الذي سلّمه المحرك، مع بيانات المجموعة والرتبة.
+  const engineOrderPairs = useMemo(
+    () => buildEngineOrderTrace({
+      lines: classic.lines,
+      variants: effectiveVariants,
+      engine,
+      readingPlan: classic.readingPlan,
+      catalog,
+      strengthDegrees,
+      savedLineOrder: document?.lineOrder,
+    }),
+    [classic.lines, classic.readingPlan, effectiveVariants, engine, catalog, strengthDegrees, document?.lineOrder]
   );
 
   // ==================== التفاعل ====================
@@ -400,6 +446,154 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     const { gapIndex, guideY } = gapForLineY(active.lineId, active.startY);
     setLineOrderDrag({ lineId: active.lineId, offsetY: 0, gapIndex, guideY });
     setLineOrderNotice('اسحب السطر إلى موضعه الجديد ثم أفلت لحفظ الترتيب.');
+  };
+
+
+  // Ctrl + سحب من A1450 ينسخ حكما واحدا؛ Ctrl + Shift + سحب ينقله وحده.
+  const clearEntryTransferGesture = (releaseCapture = true) => {
+    const active = entryTransferGesture.current;
+    if (!active) return;
+    entryTransferGesture.current = null;
+    if (releaseCapture && active.element.hasPointerCapture(active.pointerId)) {
+      active.element.releasePointerCapture(active.pointerId);
+    }
+    setEntryTransferPreview(null);
+  };
+
+  const entryDropTargetAt = (
+    clientX: number,
+    clientY: number,
+    active: CanvasEntryTransferGesture
+  ): { lineId: string; faceKey: string } | null => {
+    const hit = window.document.elementFromPoint(clientX, clientY);
+    const lineNode = hit?.closest<SVGGElement>('[data-line-id]');
+    const lineId = lineNode?.dataset.lineId;
+    if (!lineId || lineId === active.sourceLineId) return null;
+    if (document?.lines?.some((saved) => saved.id === lineId && saved.locked)) return null;
+
+    const renderedLine = classic.lines.find((line) => line.id === lineId);
+    if (!renderedLine) return null;
+    const hitEntry = hit?.closest<SVGGElement>('[data-entry-variant]');
+    const hitVariantId = hitEntry?.dataset.entryVariant;
+    const hitAlternativeId = hitEntry?.dataset.entryAlternative;
+    const targetEntry = hitVariantId && hitAlternativeId
+      ? renderedLine.entries.find((entry) => entry.variantId === hitVariantId && entry.alternativeId === hitAlternativeId)
+      : renderedLine.entries.find((entry) => entry.variantId && entry.alternativeId);
+    if (!targetEntry?.variantId || !targetEntry.alternativeId) return null;
+    if (targetEntry.variantId === active.sourceVariantId) return null;
+    return { lineId, faceKey: `${targetEntry.variantId}::${targetEntry.alternativeId}` };
+  };
+
+  const onEntryPointerDown = (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
+    if (!event.isPrimary || event.button !== 0 || (!event.ctrlKey && !event.metaKey)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (readOnly || currentTool !== 'select' || !entry.variantId || !entry.alternativeId) return;
+
+    if (document?.lines?.some((saved) => saved.id === line.id && saved.locked)) {
+      setLineOrderNotice('هذا السطر مقفل ولا يمكن نقل أداة منه.');
+      return;
+    }
+    const mode = event.shiftKey ? 'MOVE' : 'COPY';
+    if (mode === 'MOVE' && entry.source === 'GLOBAL_RULE') {
+      setLineOrderNotice('الأداة مشتقة من قاعدة عامة؛ استخدم Ctrl للسحب والنسخ، أو أنشئ تجاوزا محليا قبل نقلها.');
+      return;
+    }
+
+    clearEntryTransferGesture();
+    const active: CanvasEntryTransferGesture = {
+      pointerId: event.pointerId,
+      mode,
+      sourceLineId: line.id,
+      sourceVariantId: entry.variantId,
+      sourceAlternativeId: entry.alternativeId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      started: false,
+      targetLineId: null,
+      targetFaceKey: null,
+      element: event.currentTarget,
+    };
+    entryTransferGesture.current = active;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* best-effort for SVG pointer capture */ }
+    setEntryTransferPreview({
+      mode,
+      sourceLabel: entry.ruleLabel || entry.categoryLabel || 'الأداة المحددة',
+      x: event.clientX,
+      y: event.clientY,
+      targetLineId: null,
+    });
+  };
+
+  const onEntryPointerMove = (_line: ClassicLine, _entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
+    const active = entryTransferGesture.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const distance = Math.hypot(event.clientX - active.startClientX, event.clientY - active.startClientY);
+    if (!active.started && distance < 6) return;
+    active.started = true;
+
+    const target = entryDropTargetAt(event.clientX, event.clientY, active);
+    active.targetLineId = target?.lineId ?? null;
+    active.targetFaceKey = target?.faceKey ?? null;
+    setEntryTransferPreview({
+      mode: active.mode,
+      sourceLabel: entryTransferPreview?.sourceLabel ?? 'الأداة المحددة',
+      x: event.clientX,
+      y: event.clientY,
+      targetLineId: active.targetLineId,
+    });
+  };
+
+  const onEntryPointerUp = (_line: ClassicLine, _entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
+    const active = entryTransferGesture.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = entryDropTargetAt(event.clientX, event.clientY, active);
+    const targetFaceKey = target?.faceKey ?? active.targetFaceKey;
+    const targetLineId = target?.lineId ?? active.targetLineId;
+    const wasDragging = active.started;
+    const mode = active.mode;
+    clearEntryTransferGesture();
+    if (!wasDragging) return;
+    if (!targetFaceKey || !targetLineId) {
+      setLineOrderNotice('أفلت الأداة فوق سطر آخر صالح؛ لم يتغير شيء.');
+      return;
+    }
+    if (document?.lines?.some((saved) => saved.locked && (saved.id === active.sourceLineId || saved.id === targetLineId))) {
+      setLineOrderNotice('السطر المصدر أو الهدف مقفل؛ لم يتغير شيء.');
+      return;
+    }
+
+    const notice = useEditorStore.getState().transferEntryToLine({
+      sourceVariantId: active.sourceVariantId,
+      sourceAlternativeId: active.sourceAlternativeId,
+      targetFaceKey,
+      mode,
+    });
+    setLineOrderNotice(notice);
+  };
+
+  const onEntryPointerCancel = (_line: ClassicLine, _entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
+    const active = entryTransferGesture.current;
+    if (active?.pointerId === event.pointerId) {
+      event.stopPropagation();
+      clearEntryTransferGesture();
+    }
+  };
+
+  const inspectTraceLine = (line: ClassicLine) => {
+    const entry = line.entries.find((item) => item.variantId && !item.variantId.startsWith('segment:'));
+    if (entry?.variantId && entry.alternativeId) {
+      selectAlternative(entry.variantId, entry.alternativeId);
+    } else if (entry?.variantId) {
+      selectVariant(entry.variantId);
+    } else {
+      selectLine(line.id, undefined, line.startPosition);
+    }
+    setShowEngineOrderTrace(false);
   };
 
   const onLineReorderPointerDown = (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => {
@@ -774,6 +968,11 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
             interactive={!readOnly}
             lineOrderDrag={lineOrderDrag}
             canReorderLines={canReorderLines}
+            entryDropTargetLineId={entryTransferPreview?.targetLineId ?? null}
+            onEntryPointerDown={onEntryPointerDown}
+            onEntryPointerMove={onEntryPointerMove}
+            onEntryPointerUp={onEntryPointerUp}
+            onEntryPointerCancel={onEntryPointerCancel}
             onLineReorderPointerDown={onLineReorderPointerDown}
             onLineReorderPointerMove={onLineReorderPointerMove}
             onLineReorderPointerUp={onLineReorderPointerUp}
@@ -793,6 +992,34 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
           />
         </g>
       </svg>
+
+      {!readOnly && classic.lines.length > 1 && (
+        <button
+          data-ui-id="A2213"
+          type="button"
+          onClick={() => setShowEngineOrderTrace(true)}
+          title="اعرض سبب تقدّم كل سطر على السطر الذي يليه بحسب مفاتيح ترتيب المحرك"
+          className="absolute right-3 top-3 z-20 rounded-lg border border-indigo-200 bg-white/95 px-3 py-2 text-xs font-semibold text-indigo-800 shadow-md backdrop-blur hover:border-indigo-300 hover:bg-indigo-50"
+        >
+          تتبّع ترتيب المحرك ({ar(engineOrderPairs.length)})
+        </button>
+      )}
+
+      {entryTransferPreview && (
+        <div
+          data-ui-id="A2216"
+          className="pointer-events-none fixed z-[100] max-w-xs rounded-xl border border-violet-300 bg-white/95 px-3 py-2 shadow-xl"
+          style={{ left: entryTransferPreview.x + 14, top: entryTransferPreview.y + 14 }}
+        >
+          <p className={`text-[10px] font-bold ${entryTransferPreview.mode === 'COPY' ? 'text-sky-800' : 'text-violet-800'}`}>
+            {entryTransferPreview.mode === 'COPY' ? 'نسخ أداة واحدة' : 'نقل أداة واحدة'}
+          </p>
+          <p className="mt-0.5 truncate text-xs font-semibold text-slate-800">{entryTransferPreview.sourceLabel}</p>
+          <p className="mt-1 text-[10px] text-slate-500">
+            {entryTransferPreview.targetLineId ? 'أفلت الآن لإلحاقها بالسطر المضيء' : 'حرّكها فوق سطر آخر لإظهار وجهة الإفلات'}
+          </p>
+        </div>
+      )}
 
       {(lineOrderNotice || document?.lineOrder?.length) && (
         <div role="status" aria-live="polite" className="absolute left-3 top-3 z-10 max-w-md rounded-lg border border-emerald-200 bg-white/95 px-3 py-2 text-xs text-emerald-900 shadow-sm">
@@ -819,6 +1046,14 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
             setFocusCard(null);
             if (pulseTimer.current !== null) window.clearTimeout(pulseTimer.current);
           }}
+        />
+      )}
+
+      {showEngineOrderTrace && (
+        <EngineOrderTraceDialog
+          pairs={engineOrderPairs}
+          onClose={() => setShowEngineOrderTrace(false)}
+          onInspectLine={inspectTraceLine}
         />
       )}
 
