@@ -688,8 +688,10 @@ export interface TashjeerLink {
    * يسبق سياسة المحرك، ويُصدَّر إلى علاقة v8 بالنوع نفسه.
    */
   differenceRelation?: 'MUTUALLY_EXCLUSIVE' | 'RELATED';
-  /** الوجه الدقيق الذي تستهدفه عملية ENTRY_TO_LINE بصيغة variantId::alternativeId. */
+  /** الوجه الدقيق الذي تنقله عملية ENTRY_TO_LINE بصيغة variantId::alternativeId. */
   entryFaceKey?: string;
+  /** السطر الدقيق الذي أُفلت عليه الحكم؛ فالوجه الواحد قد يظهر في أكثر من تركيب. */
+  entryTargetLineId?: string;
   notes?: string;
   origin: EditOrigin;
   createdAt: string;
