@@ -173,6 +173,53 @@ describe('نقل أو نسخ أداة واحدة من سطر', () => {
     });
   });
 
+  it('ينقل الحكم وحده إلى كلمة A1446 كاختلاف مستقل بلا ربطه بحكم آخر', () => {
+    const { document, source } = fixture();
+    const result = transferEntryToLine(
+      document,
+      document.variants,
+      source.id,
+      'source-face-1',
+      'WORD::3',
+      'MOVE',
+      { kind: 'NARRATORS', narratorIds: ['narrator-qalun'] },
+      { kind: 'NARRATORS', narratorIds: ['narrator-warsh'] }
+    );
+
+    expect(result.error).toBeUndefined();
+    const remainingSource = result.document.variants.find((item) => item.id === source.id)!;
+    expect(remainingSource.alternatives).toHaveLength(2);
+    expect(remainingSource.alternatives.find((item) => item.id === 'source-face-1')?.scope).toEqual({
+      kind: 'NARRATORS',
+      narratorIds: ['narrator-warsh'],
+    });
+
+    const moved = result.document.variants.find((item) => item.id === result.differenceId)!;
+    expect(moved).toMatchObject({
+      startPosition: 3,
+      endPosition: 3,
+      targetKind: 'WORDS',
+      loci: [{ startPosition: 3, endPosition: 3 }],
+    });
+    expect(moved.alternatives).toHaveLength(1);
+    expect(moved.alternatives[0]?.scope).toEqual({
+      kind: 'NARRATORS',
+      narratorIds: ['narrator-qalun'],
+    });
+
+    // لا تضاف علاقة DIFFERENCE_TO_LINE عند الإفلات على كلمة من A1446.
+    expect(result.document.links?.filter((link) => link.kind === 'DIFFERENCE_TO_LINE')).toHaveLength(0);
+    // تظل علاقة الوجه الأصلي وبقية نطاقه كما هي.
+    expect(result.document.links?.[0]?.from).toEqual({
+      type: 'FACE',
+      id: 'source-difference::source-face-1',
+    });
+    expect(result.document.links?.[1]?.from).toEqual({
+      type: 'FACE',
+      id: `${result.differenceId}::${result.alternativeId}`,
+    });
+  });
+
   it('يرفض إسقاط الأداة على سطر من الاختلاف نفسه دون تعديل المستند', () => {
     const { document, source } = fixture();
     const result = transferEntryToLine(
