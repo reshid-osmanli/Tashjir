@@ -146,6 +146,7 @@ describe('تطبيق الروابط اليدوية', () => {
       from: { type: 'LINE', id: source!.id },
       to: { type: 'FACE', id: targetFaceKey },
       entryFaceKey: sourceKey,
+      entryTargetLineId: target!.id,
     });
 
     const result = applyManualLinks(syntheticLines, layout, [link], []);
