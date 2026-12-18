@@ -3001,6 +3001,7 @@ function shortenId(id: string): string {
 /** يزيل روابط وجه اختفى اختلافه، فلا تبقى علاقات تشير إلى معدوم. */
 function pruneLinksForVariant(links: TashjeerLink[], variantId: string): TashjeerLink[] {
   return links.filter((link) => {
+    if (link.entryFaceKey?.startsWith(`${variantId}::`)) return false;
     if (link.from.type === 'FACE' && link.from.id.startsWith(`${variantId}::`)) return false;
     if (link.to.type === 'FACE' && link.to.id.startsWith(`${variantId}::`)) return false;
     if (link.from.type === 'RULE' && link.from.id === variantId) return false;
