@@ -28,6 +28,59 @@ export interface TransmissionCatalog {
   paths: TransmissionPath[];
 }
 
+/**
+ * الرموز الافتراضية القديمة التي قد تكون حُفظت في localStorage قبل اعتماد
+ * ترميز طيبة النشر. تُرقّى هذه القيم وحدها، أما أي رمز غيّره المشرف بنفسه
+ * فيبقى كما هو.
+ */
+const PREVIOUS_DEFAULT_IMAM_SYMBOLS: Record<string, string> = {
+  'imam-nafi': 'أ',
+  'imam-ibn-kathir': 'ت',
+  'imam-abu-amr': 'ث',
+  'imam-ibn-amir': 'خ',
+  'imam-asim': 'ذ',
+  'imam-hamzah': 'ض',
+  'imam-al-kisai': 'ظ',
+  'imam-abu-jafar': 'غ',
+  'imam-yaqub': 'ش',
+  'imam-khalaf': 'خل',
+};
+
+const PREVIOUS_DEFAULT_NARRATOR_SYMBOLS: Record<string, string> = {
+  'narrator-qalun': 'ب',
+  'narrator-warsh': 'ج',
+  'narrator-al-bazzi': 'د',
+  'narrator-qunbul': 'هـ',
+  'narrator-al-duri-abu-amr': 'و',
+  'narrator-al-susi': 'ز',
+  'narrator-hisham': 'ح',
+  'narrator-ibn-dhakwan': 'ط',
+  'narrator-hafs': '',
+  'narrator-shubah': 'ي',
+  'narrator-khalaf-hamzah': 'ك',
+  'narrator-khallad': 'ل',
+  'narrator-al-layth': 'م',
+  'narrator-al-duri-kisai': 'ن',
+  'narrator-ibn-wardan': 'س',
+  'narrator-ibn-jammaz': 'ع',
+  'narrator-ruways': 'ف',
+  'narrator-rawh': 'ص',
+  'narrator-idris': 'ق',
+  'narrator-ishaq': 'ر',
+};
+
+function migrateDefaultSymbol(
+  stored: string | undefined,
+  id: string,
+  currentDefaults: Record<string, string>,
+  previousDefaults: Record<string, string>
+): string {
+  if (stored === undefined || stored === previousDefaults[id]) {
+    return currentDefaults[id] ?? '';
+  }
+  return stored;
+}
+
 /** يبني نسخة مستقلة من البذرة حتى لا تتغير الثوابت المشتركة. */
 export function createDefaultTransmissionCatalog(): TransmissionCatalog {
   return normalizeTransmissionCatalog({
@@ -35,11 +88,15 @@ export function createDefaultTransmissionCatalog(): TransmissionCatalog {
     updatedAt: new Date().toISOString(),
     imams: READING_IMAMS.map((imam) => ({
       ...imam,
-      symbol: imam.symbol ?? DEFAULT_IMAM_SYMBOLS[imam.id] ?? '',
+      symbol: migrateDefaultSymbol(
+        imam.symbol, imam.id, DEFAULT_IMAM_SYMBOLS, PREVIOUS_DEFAULT_IMAM_SYMBOLS
+      ),
     })),
     narrators: NARRATORS.map((narrator) => ({
       ...narrator,
-      symbol: narrator.symbol ?? DEFAULT_NARRATOR_SYMBOLS[narrator.id] ?? '',
+      symbol: migrateDefaultSymbol(
+        narrator.symbol, narrator.id, DEFAULT_NARRATOR_SYMBOLS, PREVIOUS_DEFAULT_NARRATOR_SYMBOLS
+      ),
     })),
     paths: TRANSMISSION_PATH_SEEDS.map(({ nodeNames: _nodeNames, ...path }) => ({ ...path })),
   });
