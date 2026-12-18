@@ -77,17 +77,19 @@ import {
 } from './reader-symbols';
 import {
   buildReadingCombinations,
+  type CombinationChoiceSlot,
   type ReadingCombination,
 } from './combination-engine';
 import {
   compareAlternatives,
   compareVariantsForReading,
+  strengthRankForNarrator,
 } from './ordering';
 import { getCategoryColor } from './color-system';
 import { positionsOfVariant } from './loci';
 import type { EngineConfig } from './model/v8';
 import { marksForWordRange as marksForRange, marksForVariant } from './line-marks';
-import { applyManualLinks, sortLinesByManualOrder } from './manual-links';
+import { applyManualLinks, manualLineOrderKey, sortLinesByManualOrder } from './manual-links';
 import { manualDifferenceRelationsOf } from './decision/editor-bridge';
 
 // ==================== الإعدادات ====================
@@ -250,6 +252,50 @@ export interface ClassicEmphasis {
   marks: ClassicMark[];
 }
 
+/** وجه واحد شارك في ترتيب تركيب القراءة؛ يعرضه حوار تتبع ترتيب الأسطر. */
+export interface ClassicLineOrderChoice {
+  variantId: string;
+  alternativeId: string;
+  title: string;
+  ruleLabel: string;
+  readingLabel: string;
+  categoryLabel: string;
+  color: string;
+  startPosition: number;
+  endPosition: number;
+  explicitVariantRank?: number;
+  alternativeOrderIndex?: number;
+  strengthRank?: number;
+}
+
+/** مجموعة الأوجه التي يختار المحرك واحدا منها في كل خطوة من حاصل الضرب. */
+export interface ClassicLineOrderChoiceSlot {
+  bucketIndex: number;
+  bucketKey: string;
+  selectedOptionIndex: number;
+  options: ClassicLineOrderChoice[];
+}
+
+/** بيانات الترتيب الفعلية التي أنتجت هذا السطر، محفوظة للشرح لا لتغيير المحرك. */
+export interface ClassicLineOrderTrace {
+  mode: 'COMBINED' | 'PER_VARIANT';
+  leadOrder?: number;
+  leadNarratorId?: string;
+  leadNarratorName?: string;
+  leadUnitLabel?: string;
+  rankInLead?: number;
+  positionRank?: number;
+  positionAnchor?: number;
+  traversal?: 'END_TO_START' | 'START_TO_END';
+  choiceSlots: ClassicLineOrderChoiceSlot[];
+  engineIndex?: number;
+  finalIndex?: number;
+  documentOrderRank?: number;
+  globalOrderRank?: number;
+  overrideSource?: 'DOCUMENT' | 'GLOBAL';
+  adjustedByEditor?: boolean;
+}
+
 /** خط تشجير كلاسيكي واحد = تركيب قراءة كامل، أو سطر يدوي دلالي. */
 export interface ClassicLine {
   id: string;
@@ -332,6 +378,8 @@ export interface ClassicLine {
   linkIds?: string[];
   /** الأسطر التي دُمجت في هذا السطر بروابط المحرر اليدوية. */
   mergedFrom?: string[];
+  /** أثر ترتيب السطر داخل المحرك، لتفسير سبقه للسطر التالي. */
+  orderTrace?: ClassicLineOrderTrace;
   /** الإحداثي الرأسي للخط بعد الحساب. */
   rowY: number;
   /** طرفا السطر الأفقيان بعد تطبيق إعداد الامتداد. */
@@ -523,10 +571,40 @@ export function generateClassicTashjeer(
     appliedLinkIds = { merge: applied.appliedMergeIds, reference: applied.appliedReferenceIds };
   }
 
+  // التقط ترتيب المحرك بعد تطبيق روابط الأجزاء/الدمج وقبل ترتيب المحرر.
+  const engineOrderIndex = new Map(lines.map((line, index) => [line.id, index]));
+  const localOrderIds = runtime.lineOrder ?? [];
+  const localOrderRank = new Map(localOrderIds.map((id, index) => [id, index]));
+  const globalOrderKeys = engine.manualLineOrderEnabled ? (engine.manualLineOrder ?? []) : [];
+  const globalOrderRank = new Map(globalOrderKeys.map((key, index) => [key, index]));
   const ordered = sortLinesByManualOrder(lines, runtime.lineOrder, engine.manualLineOrder, engine.manualLineOrderEnabled);
   if (ordered !== lines) {
     lines.length = 0;
     lines.push(...ordered);
+  }
+
+  const finalOrderIndex = new Map(lines.map((line, index) => [line.id, index]));
+  for (const line of lines) {
+    if (!line.orderTrace) continue;
+    const before = engineOrderIndex.get(line.id);
+    const after = finalOrderIndex.get(line.id);
+    const localRank = localOrderRank.get(line.id);
+    const globalKey = manualLineOrderKey(line);
+    const globalRank = globalKey ? globalOrderRank.get(globalKey) : undefined;
+    const orderChanged = before !== undefined && after !== undefined && before !== after;
+    line.orderTrace = {
+      ...line.orderTrace,
+      engineIndex: before,
+      finalIndex: after,
+      ...(localRank !== undefined ? { documentOrderRank: localRank + 1 } : {}),
+      ...(globalRank !== undefined ? { globalOrderRank: globalRank + 1 } : {}),
+      ...(orderChanged && localOrderIds.length > 0
+        ? { overrideSource: 'DOCUMENT' }
+        : orderChanged && engine.manualLineOrderEnabled
+          ? { overrideSource: 'GLOBAL' }
+          : {}),
+      adjustedByEditor: (line.linkIds?.length ?? 0) > 0,
+    };
   }
 
   // رتب الأنواع مستقلة عن الأسماء، حتى بعد الدمج اليدوي. الأحكام في
@@ -777,6 +855,24 @@ function buildPerVariantLines(
       line.groupIndex = groupIndex;
       line.indexInGroup = indexInGroup;
       line.isGroupLeader = indexInGroup === 0;
+      line.orderTrace = {
+        mode: 'PER_VARIANT',
+        positionRank: groupIndex,
+        positionAnchor: group.anchor,
+        traversal: plan.traversal,
+        choiceSlots: [{
+          bucketIndex: groupIndex,
+          bucketKey: group.variant.id,
+          selectedOptionIndex: indexInGroup,
+          options: group.items.map(({ variant: choiceVariant, alt: choiceAlt }) =>
+            orderChoiceOf(
+              choiceVariant,
+              choiceAlt,
+              resolveStrength(choiceAlt, choiceAlt.scope, strengthDegrees, catalog).rank
+            )
+          ),
+        }],
+      };
       lines.push(line);
     });
   });
@@ -963,6 +1059,33 @@ function combinationToLine(
     guideStartX: 0,
     guideEndX: 0,
     marks,
+    orderTrace: {
+      mode: 'COMBINED',
+      leadOrder: combination.leadOrder,
+      leadNarratorId: combination.leadUnit.narratorId,
+      leadNarratorName: getNarratorName(combination.leadUnit.narratorId, catalog),
+      leadUnitLabel: combination.leadUnit.pathId
+        ? formatPathName(combination.leadUnit.pathId, catalog)
+        : getNarratorName(combination.leadUnit.narratorId, catalog),
+      rankInLead: combination.rankInLead,
+      choiceSlots: combination.choiceSlots.map((slot: CombinationChoiceSlot) => ({
+        bucketIndex: slot.bucketIndex,
+        bucketKey: slot.bucketKey,
+        selectedOptionIndex: slot.selectedOptionIndex,
+        options: slot.options.map((pick) =>
+          orderChoiceOf(
+            pick.variant,
+            pick.alternative,
+            strengthRankForNarrator(
+              pick.alternative,
+              combination.leadUnit.narratorId,
+              strengthDegrees,
+              catalog
+            )
+          )
+        ),
+      })),
+    },
   };
 }
 
@@ -984,6 +1107,28 @@ function chipsLabel(chips: ClassicReaderChip[], engine: TashjeerEngineSettings):
  *   2. خطة القراءة (من آخر الآية إلى أولها) مع مراعاة الوقف والابتداء.
  *   3. المدى الأقصر أولا، ثم المعرّف حتى يكون الناتج حتميا.
  */
+function orderChoiceOf(
+  variant: Variant,
+  alternative: VariantAlternative,
+  strengthRank?: number
+): ClassicLineOrderChoice {
+  const alternativeOrderIndex = variant.alternativeOrder?.indexOf(alternative.id) ?? -1;
+  return {
+    variantId: variant.id,
+    alternativeId: alternative.id,
+    title: variant.title,
+    ruleLabel: alternative.ruleLabel?.trim() || alternative.label?.trim() || CATEGORY_LABELS[variant.category],
+    readingLabel: alternative.label,
+    categoryLabel: CATEGORY_LABELS[variant.category],
+    color: getCategoryColor(variant.category),
+    startPosition: variant.startPosition,
+    endPosition: variant.endPosition,
+    ...(typeof variant.orderRank === 'number' ? { explicitVariantRank: variant.orderRank } : {}),
+    ...(alternativeOrderIndex >= 0 ? { alternativeOrderIndex } : {}),
+    ...(typeof strengthRank === 'number' && Number.isFinite(strengthRank) ? { strengthRank } : {}),
+  };
+}
+
 function buildPositionGroups(
   raw: RawAlternative[],
   plan: ReadingPlan,
