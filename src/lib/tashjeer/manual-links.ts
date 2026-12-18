@@ -291,7 +291,12 @@ export function moveDifferenceIntoLine(
   lines: ClassicLine[],
   link: TashjeerLink
 ): ClassicLine[] | null {
-  const target = linesForEndpoint(lines, link.to)[0];
+  const target = link.targetLineId
+    ? lines.find((candidate) =>
+        (candidate.id === link.targetLineId || (candidate.mergedFrom ?? []).includes(link.targetLineId!)) &&
+        lineMatchesEndpoint(candidate, link.to)
+      )
+    : linesForEndpoint(lines, link.to)[0];
   if (!target) return null;
 
   const moved: ClassicLineEntry[] = [];
