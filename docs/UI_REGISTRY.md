@@ -1540,6 +1540,8 @@
         - **A518** — TransmissionManager — paths.map((path) => ( <li key={path.id} data-ui-id="A263" data-ui-instance={path.id} className={`flex items-center justify-between gap-2 rounded border border-s (list) (list, active)
         - **A519** — TransmissionManager — تعديل (button) (button, active)
         - **A520** — TransmissionManager — حذف (button) (button, active)
+        - **A2219** — Move Reader or Path Up Button (button, active)
+        - **A2220** — Move Reader or Path Down Button (button, active)
       - **A505** — TransmissionManager — imams.length === 0 ? ( <Empty text="لا يوجد قارئ في الكتالوج. أضف قارئا أولا." /> ) : ( <div className="space-y-3"> {imams.map((imam) => { const imamNarrators = (shell) (shell, active)
         - **A506** — TransmissionManager — إضافة قارئ (button) (button, active)
         - **A507** — TransmissionManager — إضافة راوٍ (button) (button, active)
@@ -3619,6 +3621,8 @@
 | A2216 | panel | Single Entry Transfer Preview | A111 | `/editor` | `TashjeerCanvas` | `src/components/editor/TashjeerCanvas.tsx` | active |
 | A2217 | button | Engine Order Trace Close Button | A2214 | `/editor` | `EngineOrderTraceDialog` | `src/components/editor/EngineOrderTraceDialog.tsx` | active |
 | A2218 | button | Engine Order Trace Inspect Line Button | A2214 | `/editor` | `EngineOrderTraceDialog` | `src/components/editor/EngineOrderTraceDialog.tsx` | active |
+| A2219 | button | Move Reader or Path Up Button | A263 | `/admin` | `TransmissionManager` | `src/app/(dashboard)/admin/page.tsx` | active |
+| A2220 | button | Move Reader or Path Down Button | A263 | `/admin` | `TransmissionManager` | `src/app/(dashboard)/admin/page.tsx` | active |
 
 ## السجلات الكاملة
 
@@ -31081,19 +31085,19 @@
 - **Route:** `/editor`
 - **Component:** `WordShape`
 - **Source:** `src/components/editor/TashjeerFigure.tsx`
-- **Purpose:** control في WordShape: (characterMarkingActive \|\| hasCharacterCoverage \|\| markedIndexes.size > 0) && cells.map((cell) => { const isMarkedCharacter = markedIndexes.has(cell.index); const isCoveredCharacter = coveredCharacterRanges.some((range) => isCharacterInRang.
-- **Behavior:** onClick: characterMarkingActive ? undefined : onClick
-- **Constraints:** الهوية ثابتة؛ نقل العنصر يغيّر parentId لا id. نسخ البيانات تستخدم قالبًا واحدًا.
+- **Purpose:** قالب الكلمة القرآنية في A1446؛ يوفّر موضع الكلمة على DOM بوصفه وجهة مستقلة لنقل حكم واحد من A1450.
+- **Behavior:** يحتفظ بتحديد الكلمة والحروف، ويُبرز الكلمة بالبنفسجي أثناء سحب حكم واحد إليها لإظهار وجهة النقل.
+- **Constraints:** قالب متكرر؛ استقبال النقل لا يغيّر النص القرآني أو يدمج الحكم مع اختلاف آخر. يظل A1446 هوية الكلمة.
 - **Actions:** [{"event":"onClick","expression":"characterMarkingActive ? undefined : onClick"}]
 - **Stores:** —
-- **Logic files:** `src/lib/tashjeer/color-system.ts`, `src/lib/tashjeer/classic-tashjeer.ts`, `src/lib/tashjeer/engine-settings.ts`, `src/lib/quran-logic/characters.ts`, `src/lib/utils/arabic-numbers.ts`
-- **Tests (regression boundary):** `tests/selection-store.test.ts`, `tests/editor-manual-actions.test.ts`, `tests/editor-bulk-actions.test.ts`, `tests/editor-multi-difference.test.ts`, `tests/package05-multi-difference.test.ts`, `tests/package06-wizard.test.ts`, `tests/package07-acceptance.test.ts`, `tests/e2e/editor-ph3.spec.ts`, `tests/ui-source-coverage.test.ts`
+- **Logic files:** `src/lib/tashjeer/color-system.ts`, `src/lib/tashjeer/classic-tashjeer.ts`, `src/lib/tashjeer/engine-settings.ts`, `src/lib/quran-logic/characters.ts`, `src/lib/utils/arabic-numbers.ts`, `src/lib/tashjeer/clipboard.ts`
+- **Tests (regression boundary):** `tests/selection-store.test.ts`, `tests/editor-manual-actions.test.ts`, `tests/editor-bulk-actions.test.ts`, `tests/editor-multi-difference.test.ts`, `tests/package05-multi-difference.test.ts`, `tests/package06-wizard.test.ts`, `tests/package07-acceptance.test.ts`, `tests/e2e/editor-ph3.spec.ts`, `tests/ui-source-coverage.test.ts`, `tests/entry-transfer.test.ts`
 - **Shortcuts:** —
 - **Identity mode:** template
 - **Status:** `active`
 - **Dependencies:** —
-- **Related UI IDs:** —
-- **Code references (not UI IDs):** `characterMarkingActive ? undefined : onClick`
+- **Related UI IDs:** `A1450`, `A2215`, `A2216`
+- **Code references (not UI IDs):** `characterMarkingActive ? undefined : onClick`, `data-word-position`, `entryDropTargetWordPosition`, `isTransferDropTarget`
 
 </details>
 
@@ -31181,26 +31185,19 @@
 - **Route:** `/editor`
 - **Component:** `ClassicEntryShape`
 - **Source:** `src/components/editor/TashjeerFigure.tsx`
-- **Purpose:** control في ClassicEntryShape: isPulsing && emphases.map((emphasis, emphasisIndex) => ( <rect key={`pulse-${entry.alternativeId}-${emphasisIndex}`} x={Math.min(emphasis.startX, emphasis.labelX) - 8} y={rowY - 16} width={Math.max(emphasis.endX - emphasis.startX, 24) + 16}.
-- **Behavior:** onClick: <br>        onClick<br>          ? (event) => {<br>              event.stopPropagation();<br>              onClick();<br>            }<br>          : undefined<br>      <br>Ctrl + سحب ينسخ الوجه/الحكم المحدد وحده إلى سطر آخر؛ Ctrl + Shift + سحب ينقله وحده مع بقاء بقية أحكام السطر المصدر كما هي.
-- **Constraints:** الهوية ثابتة؛ نقل العنصر يغيّر parentId لا id. نسخ البيانات تستخدم قالبًا واحدًا.<br>نقل/نسخ الأداة يتم من A1450 وحدها لا من A1448؛ لا يجوز تغيير بقية أحكام السطر أو إسقاطها، ولا نقل أداة مشتقة من قاعدة عامة مباشرة.
+- **Purpose:** سطح اختيار ونقل الحكم الفردي داخل سطر التشجير؛ يدعم السحب المستقل دون بقية أحكام السطر، مع وجهة A1450 أخرى أو كلمة A1446.
+- **Behavior:** Ctrl + سحب ينسخ الحكم المحدد وحده، وCtrl + Shift + سحب ينقله وحده. تلتقط أحداث المؤشر على مستوى النافذة وتُفحص الوجهة النهائية قبل التغيير.
+- **Constraints:** لا يغيّر بقية أحكام السطر؛ لا يسمح بنقل قاعدة مشتقة مباشرة؛ يحترم قفل السطر ونطاق القارئ/الطريق، ويمكن التراجع عن العملية كوحدة.
 - **Actions:** [{"event":"onClick","expression":"\n        onClick\n          ? (event) => {\n              event.stopPropagation();\n              onClick();\n            }\n          : undefined\n      "},{"event":"onPointerDown","expression":"onEntryPointerDown(entry, event)"},{"event":"onPointerMove","expression":"onEntryPointerMove(entry, event)"},{"event":"onPointerUp","expression":"onEntryPointerUp(entry, event)"},{"event":"onPointerCancel","expression":"onEntryPointerCancel(entry, event)"}]
 - **Stores:** —
-- **Logic files:** `src/lib/tashjeer/color-system.ts`, `src/lib/tashjeer/classic-tashjeer.ts`, `src/lib/tashjeer/engine-settings.ts`, `src/lib/quran-logic/characters.ts`, `src/lib/utils/arabic-numbers.ts`, `src/lib/tashjeer/clipboard.ts`, `src/lib/tashjeer/manual-links.ts`
+- **Logic files:** `src/lib/tashjeer/color-system.ts`, `src/lib/tashjeer/classic-tashjeer.ts`, `src/lib/tashjeer/engine-settings.ts`, `src/lib/quran-logic/characters.ts`, `src/lib/utils/arabic-numbers.ts`, `src/lib/tashjeer/clipboard.ts`, `src/lib/tashjeer/manual-links.ts`, `src/lib/tashjeer/scope.ts`
 - **Tests (regression boundary):** `tests/selection-store.test.ts`, `tests/editor-manual-actions.test.ts`, `tests/editor-bulk-actions.test.ts`, `tests/editor-multi-difference.test.ts`, `tests/package05-multi-difference.test.ts`, `tests/package06-wizard.test.ts`, `tests/package07-acceptance.test.ts`, `tests/e2e/editor-ph3.spec.ts`, `tests/ui-source-coverage.test.ts`, `tests/entry-transfer.test.ts`
 - **Shortcuts:** `Ctrl+سحب`, `Ctrl+Shift+سحب`
 - **Identity mode:** template
 - **Status:** `active`
 - **Dependencies:** —
-- **Related UI IDs:** —
-- **Code references (not UI IDs):** `
-        onClick
-          ? (event) => {
-              event.stopPropagation();
-              onClick();
-            }
-          : undefined
-      `, `onEntryPointerDown`, `onEntryPointerMove`, `onEntryPointerUp`, `onEntryPointerCancel`
+- **Related UI IDs:** `A1446`, `A1448`, `A2215`, `A2216`
+- **Code references (not UI IDs):** `onClick<br>          ? (event) => {<br>              event.stopPropagation();<br>              onClick();<br>            }<br>          : undefined`, `onEntryPointerDown`, `onEntryPointerMove`, `onEntryPointerUp`, `onEntryPointerCancel`, `updateEntryTransferAt`, `finishEntryTransferAt`, `entryDropTargetAt`, `window pointer capture`
 
 </details>
 
@@ -31413,19 +31410,19 @@
 - **Route:** `/editor`
 - **Component:** `VariantEditor`
 - **Source:** `src/components/editor/VariantEditor.tsx`
-- **Purpose:** dialog في VariantEditor: `تحرير الاختلاف ${variant.title}`.
-- **Behavior:** يعرض المحتوى/القيمة أو ينظم العناصر التابعة؛ لا يضيف السجل سلوكًا جديدًا.
-- **Constraints:** الهوية ثابتة؛ نقل العنصر يغيّر parentId لا id. نسخ البيانات تستخدم قالبًا واحدًا.
+- **Purpose:** محرر الاختلاف A1459، وفيه إجراء تعميم موضع الكلمات أو الحروف إلى قاعدة عامة على المصحف، ثم فتح سجل المطابقات لتتبع كل موضع.
+- **Behavior:** يستخرج نمطاً حرفياً متصلاً من الكلمات أو الحروف المحددة، ويمرره إلى GlobalRuleBuilder لمعاينة المطابقات وتطبيق القاعدة، ثم يفتح RuleOccurrenceReview لتأكيد المواضع أو استثنائها ومراجعة أثرها.
+- **Constraints:** لا يُنشئ قاعدة آلية من مواضع متباعدة غير متجانسة؛ يحتفظ بنطاق القراءة وبيانات الوجه ودرجاته ومصدره، وتبقى مراجعة المطابقات والاستثناءات منفصلة وقابلة للتراجع.
 - **Actions:** []
 - **Stores:** `src/stores/editor-store.ts`, `src/lib/tashjeer/recitation-rule-catalog.ts`
-- **Logic files:** `src/stores/editor-store.ts`, `src/hooks/useTransmissionCatalog.ts`, `src/lib/tashjeer/branch-engine.ts`, `src/lib/tashjeer/color-system.ts`, `src/lib/tashjeer/scope.ts`, `src/lib/tashjeer/symbols.ts`, `src/lib/tashjeer/reading-window.ts`, `src/lib/quran-logic/characters.ts`, `src/lib/tashjeer/strength-degrees.ts`, `src/lib/tashjeer/reader-symbols.ts`, `src/lib/tashjeer/loci.ts`, `src/lib/tashjeer/recitation-rule-catalog.ts`
-- **Tests (regression boundary):** `tests/selection-store.test.ts`, `tests/editor-manual-actions.test.ts`, `tests/editor-bulk-actions.test.ts`, `tests/editor-multi-difference.test.ts`, `tests/package05-multi-difference.test.ts`, `tests/package06-wizard.test.ts`, `tests/package07-acceptance.test.ts`, `tests/e2e/editor-ph3.spec.ts`, `tests/ui-source-coverage.test.ts`
+- **Logic files:** `src/stores/editor-store.ts`, `src/hooks/useTransmissionCatalog.ts`, `src/lib/tashjeer/branch-engine.ts`, `src/lib/tashjeer/color-system.ts`, `src/lib/tashjeer/scope.ts`, `src/lib/tashjeer/symbols.ts`, `src/lib/tashjeer/reading-window.ts`, `src/lib/quran-logic/characters.ts`, `src/lib/tashjeer/strength-degrees.ts`, `src/lib/tashjeer/reader-symbols.ts`, `src/lib/tashjeer/loci.ts`, `src/lib/tashjeer/recitation-rule-catalog.ts`, `src/components/editor/GlobalRuleBuilder.tsx`, `src/components/editor/RuleOccurrenceReview.tsx`, `src/lib/quran-logic/global-rule-engine.ts`, `src/lib/storage/global-rules-store.ts`, `src/lib/storage/rule-occurrences-store.ts`
+- **Tests (regression boundary):** `tests/selection-store.test.ts`, `tests/editor-manual-actions.test.ts`, `tests/editor-bulk-actions.test.ts`, `tests/editor-multi-difference.test.ts`, `tests/package05-multi-difference.test.ts`, `tests/package06-wizard.test.ts`, `tests/package07-acceptance.test.ts`, `tests/e2e/editor-ph3.spec.ts`, `tests/ui-source-coverage.test.ts`, `tests/global-rule-engine.test.ts`, `tests/rule-occurrences-store.test.ts`
 - **Shortcuts:** —
 - **Identity mode:** static
 - **Status:** `active`
 - **Dependencies:** —
-- **Related UI IDs:** —
-- **Code references (not UI IDs):** —
+- **Related UI IDs:** `A1461`, `A1591`
+- **Code references (not UI IDs):** `generalizationRangeFor`, `openGeneralization`, `GlobalRuleBuilder`, `RuleOccurrenceReview`
 
 </details>
 
@@ -48355,7 +48352,7 @@
 </details>
 
 <details>
-<summary><strong>A2215 — Single Entry Line Drop Target</strong></summary>
+<summary><strong>A2215 — Single Entry Drop Targets</strong></summary>
 
 - **Type:** `drop-zone`
 - **Feature:** A001 — Editor
@@ -48363,19 +48360,19 @@
 - **Route:** `/editor`
 - **Component:** `ClassicLineShape`
 - **Source:** `src/components/editor/TashjeerFigure.tsx`
-- **Purpose:** حد بصري ملون يبيّن السطر الهدف عند سحب أداة واحدة من A1450.
-- **Behavior:** يُبرز السطر الهدف بإطار بنفسجي متقطع عند مرور أداة واحدة فوقه.
-- **Constraints:** قالب متكرر؛ لا يغيّر بيانات أو يدمج السطر كاملا؛ لا يقبل المصدر نفسه أو السطور المقفلة.
+- **Purpose:** علامات وجهة إسقاط حكم منفرد من A1450؛ تشمل سطرا آخر في A1450 وكلمة واحدة محددة في A1446.
+- **Behavior:** تُبرز السطر الهدف بإطار بنفسجي متقطع أو الكلمة الهدف بحد وخلفية بنفسجية، وتُرفض الوجهات غير الصالحة قبل تعديل المستند.
+- **Constraints:** قالب متكرر؛ لا يدمج الحكم مع بقية أحكام السطر، ولا يقبل المصدر نفسه أو السطور المقفلة أو الكلمة التي يقع فيها الحكم أصلا.
 - **Actions:** []
 - **Stores:** `src/stores/editor-store.ts`
-- **Logic files:** `src/lib/tashjeer/clipboard.ts`, `src/lib/tashjeer/manual-links.ts`
+- **Logic files:** `src/lib/tashjeer/clipboard.ts`, `src/lib/tashjeer/manual-links.ts`, `src/lib/tashjeer/scope.ts`
 - **Tests (regression boundary):** `tests/entry-transfer.test.ts`
 - **Shortcuts:** `Ctrl+سحب`, `Ctrl+Shift+سحب`
 - **Identity mode:** template
 - **Status:** `active`
 - **Dependencies:** `A1450`
-- **Related UI IDs:** `A1450`, `A1448`, `A2216`
-- **Code references (not UI IDs):** `isEntryDropTarget`, `entryDropTargetLineId`, `data-ui-instance`
+- **Related UI IDs:** `A1450`, `A1446`, `A1448`, `A2216`
+- **Code references (not UI IDs):** `isEntryDropTarget`, `entryDropTargetLineId`, `data-ui-instance`, `entryDropTargetWordPosition`, `data-word-position`, `entryDropTargetAt`
 
 </details>
 
@@ -48388,8 +48385,8 @@
 - **Route:** `/editor`
 - **Component:** `TashjeerCanvas`
 - **Source:** `src/components/editor/TashjeerCanvas.tsx`
-- **Purpose:** معاينة عائمة أثناء نسخ أداة واحدة أو نقلها من سطر إلى سطر آخر.
-- **Behavior:** تتبع المؤشر وتوضح وضع النسخ أو النقل وتنبّه المستخدم عند ظهور سطر صالح للإفلات.
+- **Purpose:** معاينة عائمة أثناء نسخ أو نقل حكم واحد من A1450 إلى وجه آخر أو إلى كلمة من A1446.
+- **Behavior:** تتبع المؤشر وتعرض وضع النسخ أو النقل، واسم الحكم، وموضع الكلمة أو السطر الذي سيستقبله.
 - **Constraints:** عنصر عرض فقط؛ لا يغيّر المستند قبل الإفلات على سطر صالح.
 - **Actions:** []
 - **Stores:** `src/stores/editor-store.ts`
@@ -48398,8 +48395,8 @@
 - **Shortcuts:** `Ctrl+سحب`, `Ctrl+Shift+سحب`
 - **Identity mode:** static
 - **Status:** `active`
-- **Dependencies:** `A1450`, `A2215`
-- **Related UI IDs:** `A1450`, `A2215`
+- **Dependencies:** `A1450`, `A1446`, `A2215`
+- **Related UI IDs:** `A1450`, `A1446`, `A2215`
 - **Code references (not UI IDs):** `entryTransferPreview`, `onEntryPointerDown`, `onEntryPointerMove`, `onEntryPointerUp`
 
 </details>
@@ -48451,6 +48448,58 @@
 - **Dependencies:** `A2214`, `A1450`, `A1448`
 - **Related UI IDs:** `A2214`, `A2213`, `A1450`, `A1448`
 - **Code references (not UI IDs):** `onInspectLine`
+
+</details>
+
+
+
+<details>
+<summary><strong>A2219 — Move Reader or Path Up Button</strong></summary>
+
+- **Type:** `button`
+- **Feature:** A009 — Transmission Administration
+- **Parent:** A263
+- **Route:** `/admin`
+- **Component:** `TransmissionManager`
+- **Source:** `src/app/(dashboard)/admin/page.tsx`
+- **Purpose:** زر سهم متكرر لتقديم الإمام أو الراوي أو الطريق داخل مجموعة ترتيبه.
+- **Behavior:** ينقل العنصر خطوة واحدة إلى الأعلى ويعيد ترقيم المجموعة من 1 إلى n دون تغيير المعرّفات أو العلاقات.
+- **Constraints:** لا ينقل الراوي بين إمامين ولا الطريق بين راويين؛ يتوقف عند أول المجموعة.
+- **Actions:** [{"event":"onClick","expression":"moveByStep(kind,id,-1,group)"}]
+- **Stores:** `src/lib/transmissions/catalog.ts`
+- **Logic files:** `src/lib/transmissions/catalog.ts`, `src/lib/tashjeer/reader-symbols.ts`
+- **Tests (regression boundary):** `tests/catalog-order.test.ts`, `tests/reader-symbols.test.ts`
+- **Shortcuts:** —
+- **Identity mode:** template
+- **Status:** `active`
+- **Dependencies:** `A261`, `A263`
+- **Related UI IDs:** `A261`, `A263`, `A2220`
+- **Code references (not UI IDs):** `moveByStep`, `movePeer`, `replacePeers`
+
+</details>
+
+<details>
+<summary><strong>A2220 — Move Reader or Path Down Button</strong></summary>
+
+- **Type:** `button`
+- **Feature:** A009 — Transmission Administration
+- **Parent:** A263
+- **Route:** `/admin`
+- **Component:** `TransmissionManager`
+- **Source:** `src/app/(dashboard)/admin/page.tsx`
+- **Purpose:** زر سهم متكرر لتأخير الإمام أو الراوي أو الطريق داخل مجموعة ترتيبه.
+- **Behavior:** ينقل العنصر خطوة واحدة إلى الأسفل ويعيد ترقيم المجموعة من 1 إلى n دون تغيير المعرّفات أو العلاقات.
+- **Constraints:** لا ينقل الراوي بين إمامين ولا الطريق بين راويين؛ يتوقف عند آخر المجموعة.
+- **Actions:** [{"event":"onClick","expression":"moveByStep(kind,id,1,group)"}]
+- **Stores:** `src/lib/transmissions/catalog.ts`
+- **Logic files:** `src/lib/transmissions/catalog.ts`, `src/lib/tashjeer/reader-symbols.ts`
+- **Tests (regression boundary):** `tests/catalog-order.test.ts`, `tests/reader-symbols.test.ts`
+- **Shortcuts:** —
+- **Identity mode:** template
+- **Status:** `active`
+- **Dependencies:** `A261`, `A263`
+- **Related UI IDs:** `A261`, `A263`, `A2219`
+- **Code references (not UI IDs):** `moveByStep`, `movePeer`, `replacePeers`
 
 </details>
 
