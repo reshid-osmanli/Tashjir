@@ -39,7 +39,8 @@ import {
 } from '@/lib/editor/selection-store';
 import { SelectionContextMenu, type ContextMenuState } from './SelectionContextMenu';
 import { SelectionFocusCard } from './SelectionFocusCard';
-import type { ClassicLine, ClassicReaderChip } from '@/lib/tashjeer/classic-tashjeer';
+import { EngineOrderTraceDialog } from './EngineOrderTraceDialog';
+import type { ClassicLine, ClassicLineEntry, ClassicReaderChip } from '@/lib/tashjeer/classic-tashjeer';
 import { manualLineOrderKey, moveLineToIndex } from '@/lib/tashjeer/manual-links';
 import { readEngineSettings, saveEngineSettings } from '@/lib/tashjeer/engine-settings';
 import { lineOrderIsFiltered } from '@/lib/editor/line-order-filter';
@@ -70,6 +71,27 @@ interface CanvasLineOrderPreview {
   guideY: number;
 }
 
+interface EntryTransferGesture {
+  pointerId: number;
+  sourceLineId: string;
+  sourceVariantId: string;
+  sourceAlternativeId: string;
+  mode: 'COPY' | 'MOVE';
+  startClientX: number;
+  startClientY: number;
+  started: boolean;
+  element: SVGGElement;
+}
+
+interface EntryTransferPreview {
+  sourceLineId: string;
+  mode: 'COPY' | 'MOVE';
+  clientX: number;
+  clientY: number;
+  targetLineId: string | null;
+  targetFaceKey: string | null;
+}
+
 interface TashjeerCanvasProps {
   /** حجم خط المصحف، قابل للضبط من شريط الأدوات */
   fontSize?: number;
@@ -86,6 +108,10 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
   const [focusedLineId, setFocusedLineId] = useState<string | null>(null);
   const [lineOrderDrag, setLineOrderDrag] = useState<CanvasLineOrderPreview | null>(null);
   const [lineOrderNotice, setLineOrderNotice] = useState('');
+  const [entryTransferPreview, setEntryTransferPreview] = useState<EntryTransferPreview | null>(null);
+  const [traceLineId, setTraceLineId] = useState<string | null>(null);
+  const entryTransferGesture = useRef<EntryTransferGesture | null>(null);
+  const suppressEntryClick = useRef(false);
   const lineOrderGesture = useRef<CanvasLineOrderGesture | null>(null);
   const lineOrderRaf = useRef<number | null>(null);
   const pendingLineOrderPreview = useRef<CanvasLineOrderPreview | null>(null);
@@ -95,6 +121,11 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     if (active?.timer !== null && active?.timer !== undefined) window.clearTimeout(active.timer);
     if (lineOrderRaf.current !== null) window.cancelAnimationFrame(lineOrderRaf.current);
     if (active) active.element.style.touchAction = active.previousTouchAction;
+    const entryActive = entryTransferGesture.current;
+    if (entryActive) {
+      try { if (entryActive.element.hasPointerCapture(entryActive.pointerId)) entryActive.element.releasePointerCapture(entryActive.pointerId); } catch { /* best effort */ }
+      entryTransferGesture.current = null;
+    }
   }, []);
   const [showSymbols, setShowSymbols] = useState(false);
   useEffect(() => {
@@ -174,6 +205,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
   const focusSegment = document?.readingWindow?.focusSegment ?? null;
   const lineOrderFiltered = lineOrderIsFiltered(filter, document);
   const canReorderLines = !readOnly && currentTool === 'select' && !lineOrderFiltered && classic.lines.length > 1;
+  const canTransferEntries = !readOnly && currentTool === 'select' && !lineOrderFiltered;
 
   // يشمل هذا القائمة المحلية والقواعد العامة المشتقة؛ لذلك يتفاعل النقر
   // مع موضع القاعدة العامة كما يتفاعل مع الاختلاف الذي أضيف يدويا.
@@ -659,6 +691,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
    */
   const handleEntryClick = useCallback(
     (_line: ClassicLine, entry: { variantId: string; alternativeId?: string }) => {
+      if (suppressEntryClick.current) { suppressEntryClick.current = false; return; }
       if (readOnly || !entry.variantId) return;
       if (entry.alternativeId) selectAlternative(entry.variantId, entry.alternativeId);
       else selectVariant(entry.variantId);
