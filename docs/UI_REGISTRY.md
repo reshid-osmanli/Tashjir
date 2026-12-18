@@ -43,6 +43,8 @@
             - **A1442** — SymbolsLegend — SymbolsLegend (control) (control, active)
         - **A2213** — Engine Order Trace Button (button, active)
           - **A2214** — Engine Order Trace Dialog (dialog, active)
+            - **A2217** — Engine Order Trace Close Button (button, active)
+            - **A2218** — Engine Order Trace Inspect Line Button (button, active)
         - **A2216** — Single Entry Transfer Preview (panel, active)
       - **A112** — Selection Breadcrumb (panel, active)
     - **A101** — Editor Toolbar (toolbar, active)
@@ -3615,6 +3617,8 @@
 | A2214 | dialog | Engine Order Trace Dialog | A2213 | `/editor` | `EngineOrderTraceDialog` | `src/components/editor/EngineOrderTraceDialog.tsx` | active |
 | A2215 | drop-zone | Single Entry Line Drop Target | A1448 | `/editor` | `ClassicLineShape` | `src/components/editor/TashjeerFigure.tsx` | active |
 | A2216 | panel | Single Entry Transfer Preview | A111 | `/editor` | `TashjeerCanvas` | `src/components/editor/TashjeerCanvas.tsx` | active |
+| A2217 | button | Engine Order Trace Close Button | A2214 | `/editor` | `EngineOrderTraceDialog` | `src/components/editor/EngineOrderTraceDialog.tsx` | active |
+| A2218 | button | Engine Order Trace Inspect Line Button | A2214 | `/editor` | `EngineOrderTraceDialog` | `src/components/editor/EngineOrderTraceDialog.tsx` | active |
 
 ## السجلات الكاملة
 
@@ -48337,8 +48341,8 @@
 - **Shortcuts:** `Esc`
 - **Identity mode:** static
 - **Status:** `active`
-- **Dependencies:** `A2213`, `A1450`
-- **Related UI IDs:** `A1448`, `A1450`, `A2213`
+- **Dependencies:** `A2213`, `A1450`, `A2217`, `A2218`
+- **Related UI IDs:** `A1448`, `A1450`, `A2213`, `A2217`, `A2218`
 - **Code references (not UI IDs):** `EngineOrderTraceDialog`, `onInspectLine`, `OrderTraceStep`
 
 </details>
@@ -48390,6 +48394,56 @@
 - **Dependencies:** `A1450`, `A2215`
 - **Related UI IDs:** `A1450`, `A2215`
 - **Code references (not UI IDs):** `entryTransferPreview`, `onEntryPointerDown`, `onEntryPointerMove`, `onEntryPointerUp`
+
+</details>
+
+<details>
+<summary><strong>A2217 — Engine Order Trace Close Button</strong></summary>
+
+- **Type:** `button`
+- **Feature:** A001 — Editor
+- **Parent:** A2214
+- **Route:** `/editor`
+- **Component:** `EngineOrderTraceDialog`
+- **Source:** `src/components/editor/EngineOrderTraceDialog.tsx`
+- **Purpose:** زر إغلاق نافذة تتبع ترتيب المحرك.
+- **Behavior:** يغلق نافذة المقارنة مع بقاء ترتيب المحرك والمستند دون تغيير.
+- **Constraints:** إغلاق واجهة فقط؛ لا يعدّل المستند أو سياسة المحرك.
+- **Actions:** [{"event":"onClick","expression":"onClose"}]
+- **Stores:** —
+- **Logic files:** —
+- **Tests (regression boundary):** `tests/order-trace.test.ts`
+- **Shortcuts:** —
+- **Identity mode:** static
+- **Status:** `active`
+- **Dependencies:** `A2214`
+- **Related UI IDs:** `A2214`
+- **Code references (not UI IDs):** `onClose`
+
+</details>
+
+<details>
+<summary><strong>A2218 — Engine Order Trace Inspect Line Button</strong></summary>
+
+- **Type:** `button`
+- **Feature:** A001 — Editor
+- **Parent:** A2214
+- **Route:** `/editor`
+- **Component:** `EngineOrderTraceDialog`
+- **Source:** `src/components/editor/EngineOrderTraceDialog.tsx`
+- **Purpose:** زر متكرر لفحص أحد السطرين المتجاورين في مقارنة ترتيب المحرك.
+- **Behavior:** ينقل التحديد إلى وجه/اختلاف السطر المختار في لوحة التشجير ثم يغلق نافذة التتبع.
+- **Constraints:** قالب متكرر؛ لا يغيّر ترتيب الأسطر أو بيانات الآية.
+- **Actions:** [{"event":"onClick","expression":"onInspectLine(pair.previous)"},{"event":"onClick","expression":"onInspectLine(pair.next)"}]
+- **Stores:** `src/stores/editor-store.ts`
+- **Logic files:** `src/lib/tashjeer/order-trace.ts`
+- **Tests (regression boundary):** `tests/order-trace.test.ts`
+- **Shortcuts:** —
+- **Identity mode:** template
+- **Status:** `active`
+- **Dependencies:** `A2214`, `A1450`, `A1448`
+- **Related UI IDs:** `A2214`, `A2213`, `A1450`, `A1448`
+- **Code references (not UI IDs):** `onInspectLine`
 
 </details>
 
