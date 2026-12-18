@@ -58,6 +58,7 @@ export function EngineOrderTraceDialog({
             </p>
           </div>
           <button
+            data-ui-id="A2217"
             type="button"
             onClick={onClose}
             className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
@@ -89,6 +90,8 @@ export function EngineOrderTraceDialog({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-semibold text-emerald-800">السطر السابق · {pair.previousRank}</span>
                       <button
+                        data-ui-id="A2218"
+                        data-ui-instance={`${pair.previous.id}:previous`}
                         type="button"
                         onClick={() => onInspectLine(pair.previous)}
                         className="rounded-md border border-emerald-300 bg-white px-2 py-1 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
@@ -111,6 +114,8 @@ export function EngineOrderTraceDialog({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-semibold text-slate-700">السطر التالي · {pair.nextRank}</span>
                       <button
+                        data-ui-id="A2218"
+                        data-ui-instance={`${pair.next.id}:next`}
                         type="button"
                         onClick={() => onInspectLine(pair.next)}
                         className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
