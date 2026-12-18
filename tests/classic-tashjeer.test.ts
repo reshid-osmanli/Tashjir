@@ -38,7 +38,7 @@ describe('generateClassicTashjeer', () => {
     // إلى الإمام، فلا تُطبع عشرون بطاقة حيث تكفي ست.
     expect(line.primarySymbol).toBe('أ');
     expect(line.primaryNarratorName).toBe('نافع');
-    expect(line.symbols).toEqual(['أ', 'ت', 'ث', 'خ', 'ض', 'غ']);
+    expect(line.symbols).toEqual(['أ', 'د', 'ح', 'ك', 'ف', 'ث']);
     expect(line.readers.every((reader) => reader.kind === 'IMAM')).toBe(true);
     // وقائمة الرواة الكاملة باقية للتصفية والتدقيق: اثنا عشر راويا.
     expect(line.narratorIds).toHaveLength(12);
