@@ -652,6 +652,12 @@ export type TashjeerLinkKind =
    */
   | 'DIFFERENCE_TO_LINE'
   /**
+   * نقل/نسخ حكم بصري واحد من سطر مركّب إلى سطر آخر (وليس الاختلاف كله).
+   * entryFaceKey يحدد الوجه بعينه؛ from=LINE يحدد نسخة السطر المصدر،
+   * وfrom=RULE يحدد نسخة الحكم المستقلة في عملية النسخ.
+   */
+  | 'ENTRY_TO_LINE'
+  /**
    * علاقة يدوية موثقة بين اختلافين (حزمة 05/T2 — تصحيح قرار التنافي):
    * «الطرفان = طرفا RULE بمعرّفي اختلافين». المحرك يقترح (سياسات الاستوديو)،
    * والمحرر يقرر: متنافيان (وجهان لموضع واحد لا يُضربان) أو مرتبطان (بُعدان
@@ -682,6 +688,8 @@ export interface TashjeerLink {
    * يسبق سياسة المحرك، ويُصدَّر إلى علاقة v8 بالنوع نفسه.
    */
   differenceRelation?: 'MUTUALLY_EXCLUSIVE' | 'RELATED';
+  /** الوجه الدقيق الذي تستهدفه عملية ENTRY_TO_LINE بصيغة variantId::alternativeId. */
+  entryFaceKey?: string;
   notes?: string;
   origin: EditOrigin;
   createdAt: string;
