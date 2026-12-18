@@ -359,9 +359,8 @@ export function moveDifferenceIntoLine(
 
 /** نقل/نسخ حكم مرئي واحد فقط من سطر بعينه إلى سطر المرساة. */
 function moveEntryIntoLine(lines: ClassicLine[], link: TashjeerLink): ClassicLine[] | null {
-  const target = linesForEndpoint(lines, link.to)[0];
   const faceKey = link.entryFaceKey;
-  if (!target || !faceKey) return null;
+  if (!faceKey) return null;
 
   const [variantId, alternativeId] = splitFaceKey(faceKey);
   if (!variantId || !alternativeId) return null;
@@ -371,6 +370,13 @@ function moveEntryIntoLine(lines: ClassicLine[], link: TashjeerLink): ClassicLin
   // LINE يعني عملية نقل؛ ننزع الحكم من السطر المرئي الذي ضغطه المستخدم فقط.
   const copyMode = link.from.type === 'RULE';
   const sourceLineId = link.from.type === 'LINE' ? link.from.id : undefined;
+  // الوجه الواحد قد يظهر على أكثر من تركيب؛ entryTargetLineId يحفظ السطر
+  // الذي قصده المستخدم، فلا يذهب الحكم إلى أول سطر يصادف الوجه نفسه.
+  const target =
+    (link.entryTargetLineId
+      ? lines.find((line) => line.id === link.entryTargetLineId && lineMatchesEndpoint(line, link.to))
+      : undefined) ?? linesForEndpoint(lines, link.to)[0];
+  if (!target || (!copyMode && target.id === sourceLineId)) return null;
   const sourceLines = lines.filter((line) =>
     (!sourceLineId || line.id === sourceLineId) &&
     line.entries.some((entry) => entry.variantId === variantId && entry.alternativeId === alternativeId)
