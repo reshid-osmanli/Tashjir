@@ -1690,6 +1690,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
     if (sourceLineId === targetLineId) return 'اختر سطرًا آخر؛ لم تتغير البيانات.';
 
+    const renderedLines = engineLinesOfDocument(document);
+    const sourceLine = renderedLines.find((line) => line.id === sourceLineId);
+    const targetLine = renderedLines.find((line) => line.id === targetLineId);
+    if (!sourceLine || !targetLine) return 'السطر المصدر أو الهدف لم يعد موجودًا؛ لم يتغير شيء.';
+    const sourceEntry = sourceLine.entries.find((entry) =>
+      entry.variantId === sourceVariantId && entry.alternativeId === sourceAlternativeId
+    );
+    if (!sourceEntry) return 'الحكم المحدد لم يعد ضمن السطر المصدر؛ أعد تحديده.';
+
     const effective = getEffectiveVariants(document);
     const source = effective.find((variant) => variant.id === sourceVariantId);
     const alternative = source?.alternatives.find((item) => item.id === sourceAlternativeId);
@@ -1701,6 +1710,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (!target?.alternatives.some((item) => item.id === targetAlternativeId)) {
       return 'الوجه الهدف لم يعد موجودًا؛ لم يتغير شيء.';
     }
+    if (!targetLine.entries.some((entry) =>
+      entry.variantId === targetVariantId && entry.alternativeId === targetAlternativeId
+    )) return 'الوجه الهدف غير موجود على السطر الذي أسقطت عليه؛ اختر وجهًا ظاهرًا فيه.';
     if (sourceVariantId === targetVariantId && sourceAlternativeId === targetAlternativeId) {
       return 'لا يمكن إلحاق الحكم بنفسه.';
     }
@@ -1711,24 +1723,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return 'أحد السطرين مقفل؛ لم تُنفّذ العملية.';
     }
 
-    const fromFaceKey = sourceVariantId + '::' + sourceAlternativeId;
-    const duplicate = (document.links ?? []).some((link) =>
-      link.kind === 'DIFFERENCE_TO_LINE' &&
-      link.from.id === fromFaceKey &&
-      link.to.id === targetFaceKey &&
-      link.relation === 'MERGE'
-    );
-    if (duplicate) return 'هذا الحكم مرتبط بالسطر الهدف بالفعل.';
-
     const now = new Date().toISOString();
     let copiedVariant: Variant | null = null;
+    let entryFaceKey = sourceVariantId + '::' + sourceAlternativeId;
     let sourceEndpoint: LinkEndpoint;
     if (mode === 'COPY') {
       const copiedAlternativeId = createEntityId('face');
       const copiedVariantId = createEntityId('variant');
+      const pathIds = targetLine.readers.filter((reader) => reader.kind === 'PATH').map((reader) => reader.id);
       const copiedAlternative: VariantAlternative = {
         ...structuredClone(alternative),
         id: copiedAlternativeId,
+        scope: pathIds.length
+          ? { kind: 'PATHS', pathIds }
+          : { kind: 'NARRATORS', narratorIds: [...targetLine.narratorIds] },
         copiedFrom: alternative.id,
         source: 'editor',
         createdAt: now,
@@ -1753,21 +1761,31 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       delete copiedVariant.hasLocalOverride;
       delete copiedVariant.globalMatchedText;
       delete copiedVariant.globalMatch;
+      entryFaceKey = copiedVariantId + '::' + copiedAlternativeId;
       sourceEndpoint = { type: 'RULE', id: copiedVariantId };
     } else {
-      sourceEndpoint = { type: 'FACE', id: fromFaceKey };
+      sourceEndpoint = { type: 'LINE', id: sourceLineId };
     }
+
+    const duplicate = (document.links ?? []).some((link) =>
+      link.kind === 'ENTRY_TO_LINE' &&
+      link.entryFaceKey === entryFaceKey &&
+      link.to.id === targetFaceKey &&
+      link.relation === 'MERGE'
+    );
+    if (duplicate) return 'هذا الحكم مرتبط بالسطر الهدف بالفعل.';
 
     const link: TashjeerLink = {
       id: createEntityId('link'),
       ayahKey: document.ayahKey,
-      kind: 'DIFFERENCE_TO_LINE',
+      kind: 'ENTRY_TO_LINE',
       relation: 'MERGE',
       from: sourceEndpoint,
       to: { type: 'FACE', id: targetFaceKey },
+      entryFaceKey,
       notes: mode === 'COPY'
-        ? 'نسخ حكم واحد من داخل سطر وإلحاقه بالسطر الهدف'
-        : 'نقل حكم واحد من داخل سطر مع إبقاء بقية أحكام المصدر في مواضعها',
+        ? 'نسخ حكم مرئي واحد من سطر وإلحاقه بسطر آخر'
+        : 'نقل حكم مرئي واحد فقط من السطر المصدر إلى السطر الهدف',
       origin: 'EDITOR',
       createdAt: now,
       updatedAt: now,
@@ -1776,8 +1794,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const accepted = await confirmAction({
       title: mode === 'COPY' ? 'نسخ هذا الحكم وحده إلى السطر الهدف؟' : 'نقل هذا الحكم وحده إلى السطر الهدف؟',
       message: mode === 'COPY'
-        ? 'سيُنشأ اختلاف مستقل يحمل هذا الحكم وحده من «' + source.title + '»، ثم يُلحق بالسطر المحدد. يبقى الحكم الأصلي وسائر أحكام السطر دون تغيير.'
-        : 'سينتقل هذا الحكم وحده من «' + source.title + '» إلى السطر المحدد. تبقى بقية أحكام السطر المصدر في مواضعها، وتُحفظ هوية الحكم وعلاقاته.',
+        ? 'ستُنشأ نسخة مستقلة من الحكم المحدد فقط، وتُثبت في السطر الهدف. تبقى النسخة الأصلية وبقية أحكام السطر المصدر كما هي.'
+        : 'سينتقل هذا الحكم المرئي وحده من السطر المصدر إلى الهدف. تبقى بقية أحكام المصدر في مكانها، ولا تتغير بقية الأسطر.',
       impacts: [{ label: 'أحكام مستهدفة', count: 1 }, { label: 'علاقات محلية', count: 1 }],
       undoable: true,
       confirmLabel: mode === 'COPY' ? 'نسخ الحكم' : 'نقل الحكم',
@@ -1798,8 +1816,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       changes: [{ field: 'links', before: document.links ?? [], after: [...(document.links ?? []), link] }],
     });
     return mode === 'COPY'
-      ? 'نُسخ الحكم وحده إلى السطر الهدف؛ بقي الأصل وبقية أحكام السطر كما هي. يمكن التراجع.'
-      : 'نُقل الحكم وحده إلى السطر الهدف؛ بقيت بقية أحكام المصدر كما هي. يمكن التراجع.';
+      ? 'نُسخ الحكم وحده إلى السطر الهدف؛ بقي الأصل وبقية أحكام المصدر كما هي. يمكن التراجع.'
+      : 'نُقل الحكم المرئي وحده إلى السطر الهدف؛ بقيت بقية أحكام المصدر كما هي. يمكن التراجع.';
   },
 
   clearLinkDecision: () => set({ lastLinkDecision: null }),
