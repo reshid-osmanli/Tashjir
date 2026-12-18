@@ -566,7 +566,7 @@ interface EditorState {
   cutSelection: () => void;
   pasteSelection: () => void;
   requestPasteSelection: () => Promise<void>;
-  /** ينسخ/ينقل أداة واحدة من A1450 إلى سطر آخر، دون بقية أحكام السطر. */
+  /** ينسخ/ينقل أداة واحدة من A1450 إلى وجه آخر أو إلى كلمة A1446 مستقلة. */
   transferEntryToLine: (input: {
     sourceVariantId: string;
     sourceAlternativeId: string;
@@ -2442,12 +2442,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (!result.differenceId) return 'تعذّر إنشاء الأداة المنقولة؛ لم يتغير المستند.';
 
     mutate(set, get, () => result.document, {
-      action: mode === 'COPY' ? 'نسخ أداة من سطر' : 'نقل أداة بين سطرين',
+      action: mode === 'COPY' ? 'نسخ حكم من A1450' : 'نقل حكم من A1450',
       targetType: 'VARIANT',
       targetId: result.differenceId,
-      summary: mode === 'COPY'
-        ? 'نسخ وجه واحد فقط بمعرّف مستقل وإلحاقه بالسطر الهدف'
-        : 'نقل وجه واحد فقط مع إبقاء بقية أحكام السطر المصدر كما هي',
+      summary: targetFaceKey.startsWith('WORD::')
+        ? (mode === 'COPY'
+            ? 'نسخ حكم واحد إلى موضع كلمة مستقل في A1446'
+            : 'نقل حكم واحد إلى موضع كلمة مستقل في A1446 مع إبقاء بقية أحكام المصدر')
+        : (mode === 'COPY'
+            ? 'نسخ وجه واحد فقط بمعرّف مستقل وإلحاقه بالسطر الهدف'
+            : 'نقل وجه واحد فقط مع إبقاء بقية أحكام السطر المصدر كما هي'),
       changes: [{
         field: 'variants/links',
         before: { variants: document.variants, links: document.links ?? [] },
@@ -2455,9 +2459,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }],
     });
 
-    const message = mode === 'COPY'
-      ? 'نُسخت الأداة وحدها إلى السطر الهدف؛ بقي السطر الأصلي وبقية أحكامه كما هي. يمكن التراجع.'
-      : 'نُقلت الأداة وحدها إلى السطر الهدف؛ بقيت بقية أحكام السطر الأصلي كما هي. يمكن التراجع.';
+    const message = targetFaceKey.startsWith('WORD::')
+      ? (mode === 'COPY'
+          ? 'نُسخ الحكم وحده إلى موضع الكلمة في A1446 كاختلاف مستقل. يمكن التراجع.'
+          : 'نُقل الحكم وحده إلى موضع الكلمة في A1446 وأصبح مستقلا عن بقية أحكام السطر. يمكن التراجع.')
+      : (mode === 'COPY'
+          ? 'نُسخت الأداة وحدها إلى السطر الهدف؛ بقي السطر الأصلي وبقية أحكامه كما هي. يمكن التراجع.'
+          : 'نُقلت الأداة وحدها إلى السطر الهدف؛ بقيت بقية أحكام السطر الأصلي كما هي. يمكن التراجع.');
     set({ clipboardNotice: message });
     return message;
   },
