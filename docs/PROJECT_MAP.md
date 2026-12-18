@@ -42,12 +42,12 @@ This map is generated from `src/ui/feature-registry.ts`; exact interactive-eleme
 
 | Layer | UI identities | Owning files/systems |
 |---|---|---|
-| UI | `A020`, `A100`, `A101`, `A107`, `A111`, `A113`, `A114`, `A1448`, `A1450`, `A2213`, `A2214`, `A2215`, `A2216` | `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/` |
+| UI | `A020`, `A100`, `A101`, `A107`, `A111`, `A113`, `A114`, `A1448`, `A1450`, `A2213`, `A2214`, `A2215`, `A2216`, `A2217`, `A2218` | `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/` |
 | Store | `A103`, `A104`, `A129` | `src/stores/editor-store.ts`, `src/lib/editor/selection-store.ts` |
 | Engine | `A111`, `A123`, `A128`, `A2213`, `A2214` | `src/lib/tashjeer/` |
 | Data Model | `A114`, `A121`, `A128` | `src/types/tashjeer.ts`, `src/lib/tashjeer/model/v8.ts` |
 | Persistence | `A134`, `A143`, `A144` | `src/lib/storage/document-store.ts`, `src/lib/storage/global-rules-store.ts` |
-| Tests | `A020`, `A333`, `A421`, `A2213`, `A2214`, `A2215` | `tests/editor-*.test.ts`, `tests/entry-transfer.test.ts`, `tests/order-trace.test.ts`, `tests/package0*.test.ts` |
+| Tests | `A020`, `A333`, `A421`, `A2213`, `A2214`, `A2215`, `A2217`, `A2218` | `tests/editor-*.test.ts`, `tests/entry-transfer.test.ts`, `tests/order-trace.test.ts`, `tests/package0*.test.ts` |
 
 ## A002 — Engine Studio
 
