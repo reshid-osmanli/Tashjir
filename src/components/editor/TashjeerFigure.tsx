@@ -890,7 +890,7 @@ function ClassicEntryShape({
         if (entryDragEnabled) onPointerCancel?.(event);
       }}
       onLostPointerCapture={(event) => onPointerCancel?.(event)}
-      style={{ cursor: entryDragEnabled ? 'copy' : 'pointer' }}
+      style={{ cursor: 'pointer' }}
       onClick={
         onClick
           ? (event) => {
