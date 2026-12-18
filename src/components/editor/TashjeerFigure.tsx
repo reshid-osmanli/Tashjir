@@ -82,6 +82,7 @@ export function TashjeerFigure({
   lineOrderDrag = null,
   canReorderLines = false,
   entryDropTargetLineId = null,
+  entryDropTargetWordPosition = null,
   onEntryPointerDown,
   onEntryPointerMove,
   onEntryPointerUp,
@@ -149,6 +150,8 @@ export function TashjeerFigure({
   canReorderLines?: boolean;
   /** السطر الذي يستقبل أداة واحدة أثناء Ctrl+سحب. */
   entryDropTargetLineId?: string | null;
+  /** كلمة A1446 التي تستقبل حكما منفردا أثناء Ctrl+Shift+سحب. */
+  entryDropTargetWordPosition?: number | null;
   onEntryPointerDown?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
   onEntryPointerMove?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
   onEntryPointerUp?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
@@ -271,6 +274,7 @@ export function TashjeerFigure({
             coveredCharacterRanges={coveredCharacterRanges}
             characterMarkingActive={characterMarkingActive}
             showAnchors={showAnchors}
+            isTransferDropTarget={entryDropTargetWordPosition === box.position}
             onClick={(event) => onWordClick?.(box, event)}
             onCharacterClick={(characterIndex) => onCharacterClick?.(box, characterIndex)}
           />
@@ -293,6 +297,7 @@ function WordShape({
   coveredCharacterRanges,
   characterMarkingActive,
   showAnchors,
+  isTransferDropTarget = false,
   onClick,
   onCharacterClick,
 }: {
@@ -307,6 +312,7 @@ function WordShape({
   coveredCharacterRanges: CharacterRange[];
   characterMarkingActive: boolean;
   showAnchors: boolean;
+  isTransferDropTarget?: boolean;
   onClick: (event: React.MouseEvent) => void;
   onCharacterClick: (characterIndex: number) => void;
 }) {
@@ -330,8 +336,10 @@ function WordShape({
   return (
     <g data-ui-id="A1446"
       onClick={characterMarkingActive ? undefined : onClick}
-      style={{ cursor: 'pointer' }}
+      style={{ cursor: isTransferDropTarget ? 'copy' : 'pointer' }}
       data-word-id={box.wordId}
+      data-word-position={box.position}
+      data-transfer-drop-target={isTransferDropTarget || undefined}
       opacity={isOutsideFocus ? 0.32 : 1}
     >
       <rect
@@ -340,9 +348,9 @@ function WordShape({
         width={box.width + 8}
         height={box.height + 8}
         rx={6}
-        fill={highlight}
-        stroke={!characterMarkingActive && (isMarked || isSelected) ? '#0f766e' : 'transparent'}
-        strokeWidth={1.2}
+        fill={isTransferDropTarget ? '#ede9fe' : highlight}
+        stroke={isTransferDropTarget ? '#7c3aed' : !characterMarkingActive && (isMarked || isSelected) ? '#0f766e' : 'transparent'}
+        strokeWidth={isTransferDropTarget ? 2.2 : 1.2}
         pointerEvents={characterMarkingActive ? 'none' : 'auto'}
       />
 
@@ -415,7 +423,7 @@ function WordShape({
         </>
       )}
 
-      <title>{`الكلمة ${box.position}: ${box.text}`}</title>
+      <title>{`الكلمة ${box.position}: ${box.text}${isTransferDropTarget ? ' — وجهة نقل الحكم' : ''}`}</title>
     </g>
   );
 }

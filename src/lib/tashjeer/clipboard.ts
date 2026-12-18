@@ -49,16 +49,39 @@ export function transferEntryToLine(
   const source = availableVariants.find((item) => item.id === sourceVariantId);
   const alternative = source?.alternatives.find((item) => item.id === sourceAlternativeId);
   if (!source || !alternative || alternative.isBase) return reject('الأداة المصدر لم تعد موجودة أو أنها وجه الأساس.');
-  const separator = targetFaceKey.indexOf('::');
-  if (separator <= 0) return reject('لم يتم إسقاط الأداة على وجه هدف صالح.');
-  const targetVariantId = targetFaceKey.slice(0, separator);
-  const targetAlternativeId = targetFaceKey.slice(separator + 2);
-  const target = availableVariants.find((item) => item.id === targetVariantId);
-  if (!target?.alternatives.some((item) => item.id === targetAlternativeId && !item.isBase)) {
-    return reject('الوجه الهدف لم يعد موجودا؛ لم يتغير شيء.');
-  }
-  if (targetVariantId === sourceVariantId) {
-    return reject('اختر سطرا آخر؛ لا يمكن إلحاق الأداة بوجه من الاختلاف نفسه.');
+  // «WORD::<position>» وجهة كلمة من A1446؛ أما بقية المفاتيح فهي وجوه A1450.
+  const wordTargetMatch = /^WORD::([1-9]\d*)$/.exec(targetFaceKey);
+  const targetWordPosition = wordTargetMatch ? Number(wordTargetMatch[1]) : null;
+  let targetFaceKeyForLink: string | null = null;
+  if (wordTargetMatch) {
+    if (!Number.isSafeInteger(targetWordPosition) || targetWordPosition! < 1) {
+      return reject('موضع الكلمة الهدف غير صالح؛ لم يتغير شيء.');
+    }
+    const sourcePositions = source.loci?.length
+      ? source.loci.flatMap((locus) => Array.from(
+          { length: Math.max(0, locus.endPosition - locus.startPosition + 1) },
+          (_, index) => locus.startPosition + index
+        ))
+      : Array.from(
+          { length: Math.max(0, source.endPosition - source.startPosition + 1) },
+          (_, index) => source.startPosition + index
+        );
+    if (sourcePositions.includes(targetWordPosition!)) {
+      return reject('اختر كلمة أخرى غير موضع الحكم الأصلي.');
+    }
+  } else {
+    const separator = targetFaceKey.indexOf('::');
+    if (separator <= 0) return reject('لم يتم إسقاط الأداة على كلمة أو وجه هدف صالح.');
+    const targetVariantId = targetFaceKey.slice(0, separator);
+    const targetAlternativeId = targetFaceKey.slice(separator + 2);
+    const target = availableVariants.find((item) => item.id === targetVariantId);
+    if (!target?.alternatives.some((item) => item.id === targetAlternativeId && !item.isBase)) {
+      return reject('الوجه الهدف لم يعد موجودا؛ لم يتغير شيء.');
+    }
+    if (targetVariantId === sourceVariantId) {
+      return reject('اختر سطرا آخر؛ لا يمكن إلحاق الأداة بوجه من الاختلاف نفسه.');
+    }
+    targetFaceKeyForLink = targetFaceKey;
   }
   if (mode === 'MOVE' && source.isGlobalDerived) {
     return reject('نقل أداة مشتقة من قاعدة عامة غير متاح مباشرة؛ انسخها أولا حتى لا تتغير القاعدة الأم.');
@@ -99,7 +122,16 @@ export function transferEntryToLine(
     ...structuredClone(source),
     id: nextDifferenceId,
     copiedFrom: source.id,
-    title: `${source.title} — ${mode === 'COPY' ? 'نسخة جزئية' : 'أداة منقولة'}`,
+    title: targetWordPosition
+      ? `${source.title} — ${mode === 'COPY' ? 'نسخة' : 'نقل'} إلى الكلمة ${targetWordPosition}`
+      : `${source.title} — ${mode === 'COPY' ? 'نسخة جزئية' : 'أداة منقولة'}`,
+    ...(targetWordPosition ? {
+      startPosition: targetWordPosition,
+      endPosition: targetWordPosition,
+      targetKind: 'WORDS' as const,
+      characterRange: undefined,
+      loci: [{ startPosition: targetWordPosition, endPosition: targetWordPosition }],
+    } : {}),
     alternatives: [nextAlternative],
     alternativeOrder: [nextAlternativeId],
     source: 'editor',
@@ -172,26 +204,26 @@ export function transferEntryToLine(
     });
   }
 
-  const nowLink: TashjeerLink = {
+  const destinationLink: TashjeerLink | null = targetFaceKeyForLink ? {
     id: createEntityId('link'),
     ayahKey: document.ayahKey,
     kind: 'DIFFERENCE_TO_LINE',
     relation: 'MERGE',
     from: { type: 'RULE', id: nextDifferenceId },
-    to: { type: 'FACE', id: targetFaceKey },
+    to: { type: 'FACE', id: targetFaceKeyForLink },
     notes: mode === 'COPY'
       ? 'نسخ أداة واحدة من السطر وإلحاق النسخة بالسطر الهدف'
       : 'نقل أداة واحدة من السطر وإلحاقها بالسطر الهدف',
     origin: 'EDITOR',
     createdAt: now,
     updatedAt: now,
-  };
+  } : null;
 
   return {
     document: {
       ...document,
       variants: [...variants, nextDifference],
-      links: [...links, nowLink],
+      links: destinationLink ? [...links, destinationLink] : links,
     },
     differenceId: nextDifferenceId,
     alternativeId: nextAlternativeId,

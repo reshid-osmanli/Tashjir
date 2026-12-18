@@ -55,9 +55,8 @@ describe('السحب وإعادة الترقيم', () => {
 // ==================== الحزمة 03: إعادة التسمية لا تعيد الترتيب ====================
 //
 // معيار القبول: «تعديل اسم قارئ لا يغيّر ترتيب ظهوره في القوائم (الترتيب من
-// البيانات)». مفتاح الترتيب في كل قوائم القراء/الرواة/الطرق هو الرقم الصريح
-// (order/legacyOrderInTayyibah) والاسم مجرد كاسر تعادل لا أكثر — هذه الاختبارات
-// تحرس ذلك فلا ينتكس الترتيب إلى أبجدي الاسم.
+// البيانات)». رتبة الإمام أولا، ثم ترتيب الراوي داخل إمامه، وترتيب الطريق داخل
+// راويه؛ رتبة الطيبة مرجع احتياطي لا تتجاوز اختيار المشرف.
 
 describe('إعادة تسمية قارئ لا تغيّر ترتيب القوائم (AC الحزمة 03)', () => {
   const imams = [
@@ -86,16 +85,18 @@ describe('إعادة تسمية قارئ لا تغيّر ترتيب القوائ
     expect(after).toEqual(['i-nafi', 'i-ibn-kathir', 'i-abu-amr']);
   });
 
-  it('ترتيب الرواة (طيبة أولا ثم order) يثبت بعد إعادة التسمية', async () => {
+  it('ترتيب الرواة يتبع ترتيب الإمام ثم ترتيب الراوي المحفوظ في لوحة الإدارة', async () => {
     const { catalogNarratorsInOrder } = await import('@/lib/transmissions/catalog');
     const before = catalogNarratorsInOrder({ imams, narrators, paths } as never).map((narrator) => narrator.id);
-    // ورش (طيبة 1) قبل قالون (طيبة 2) قبل البزي (طيبة 4) رغم الأبجدية.
-    expect(before).toEqual(['n-warsh', 'n-qalun', 'n-al-bazzi']);
-    const renamed = narrators.map((narrator) =>
-      narrator.id === 'n-al-bazzi' ? { ...narrator, name: 'آل بزي' } : narrator
+    expect(before).toEqual(['n-qalun', 'n-warsh', 'n-al-bazzi']);
+
+    const reordered = narrators.map((narrator) =>
+      narrator.id === 'n-warsh' ? { ...narrator, order: 1 }
+        : narrator.id === 'n-qalun' ? { ...narrator, order: 2 }
+          : narrator
     );
-    const after = catalogNarratorsInOrder({ imams, narrators: renamed, paths } as never).map((narrator) => narrator.id);
-    expect(after).toEqual(before);
+    const after = catalogNarratorsInOrder({ imams, narrators: reordered, paths } as never).map((narrator) => narrator.id);
+    expect(after).toEqual(['n-warsh', 'n-qalun', 'n-al-bazzi']);
   });
 
   it('طرق الراوي الواحد تثبت بعد إعادة تسمية أحدها', async () => {

@@ -53,7 +53,7 @@ export interface ReaderChip {
   symbol: string;
   /** النص الذي يُطبع فعلا: الرمز إن وُجد، وإلا الاسم. */
   text: string;
-  /** ترتيب البطاقة في طيبة النشر، لضبط تسلسل الرموز على السطر. */
+  /** ترتيب البطاقة بحسب ترتيب القارئ/الراوي/الطريق المعتمد في الكتالوج. */
   order: number;
   /** الرواة الذين تمثلهم هذه البطاقة، للتلميح والتصفية. */
   narratorIds: string[];
@@ -180,7 +180,7 @@ export function chipsForUnits(units: ReadingUnit[], catalog?: TransmissionCatalo
         symbol: path?.symbol?.trim() ?? '',
         // الطريق المنفرد يُذكر باسمه على السطر، ولو وُضع له رمز في اللوحة.
         text: name,
-        order: narratorOrder(narratorId, ctx),
+        order: narratorOrder(narratorId, ctx) + (path?.order ?? 999) / 1000,
         narratorIds: [narratorId],
       });
     }
@@ -200,7 +200,7 @@ export function chipsForUnits(units: ReadingUnit[], catalog?: TransmissionCatalo
       name: imam.name,
       symbol,
       text: symbol || imam.name,
-      order: Math.min(...imamNarrators.map((narrator) => narrator.legacyOrderInTayyibah ?? 999)),
+      order: imam.order * 100,
       narratorIds: imamNarrators.map((narrator) => narrator.id),
     });
 
@@ -216,7 +216,7 @@ export function chipsForUnits(units: ReadingUnit[], catalog?: TransmissionCatalo
       name: narrator?.name ?? narratorId,
       symbol,
       text: symbol || narrator?.name || narratorId,
-      order: narrator?.legacyOrderInTayyibah ?? 999,
+      order: narratorOrder(narratorId, ctx),
       narratorIds: [narratorId],
     });
   }
@@ -246,5 +246,9 @@ export function describeReaderChips(chips: ReaderChip[]): string {
 }
 
 function narratorOrder(narratorId: string, ctx: SymbolContext): number {
-  return ctx.narrators.find((narrator) => narrator.id === narratorId)?.legacyOrderInTayyibah ?? 999;
+  const narrator = ctx.narrators.find((item) => item.id === narratorId);
+  if (!narrator) return 99999;
+  // رتبة القارئ ثم رتبة الراوي المحفوظة في لوحة الإدارة؛ رتبة الطيبة لا تتجاوز هذا الترتيب.
+  const imamOrder = ctx.imams.find((imam) => imam.id === narrator.imamId)?.order ?? 999;
+  return imamOrder * 100 + narrator.order;
 }

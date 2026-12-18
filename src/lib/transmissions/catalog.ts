@@ -139,12 +139,14 @@ export function normalizeTransmissionCatalog(
         narrator.symbol, narrator.id, DEFAULT_NARRATOR_SYMBOLS, PREVIOUS_DEFAULT_NARRATOR_SYMBOLS
       ),
     }))
-    .sort(
-      (a, b) =>
-        (a.legacyOrderInTayyibah ?? 999) - (b.legacyOrderInTayyibah ?? 999) ||
+    .sort((a, b) => {
+      const imamOrderA = imams.find((imam) => imam.id === a.imamId)?.order ?? 999;
+      const imamOrderB = imams.find((imam) => imam.id === b.imamId)?.order ?? 999;
+      return imamOrderA - imamOrderB ||
         a.order - b.order ||
-        a.name.localeCompare(b.name, 'ar')
-    );
+        (a.legacyOrderInTayyibah ?? 999) - (b.legacyOrderInTayyibah ?? 999) ||
+        a.name.localeCompare(b.name, 'ar');
+    });
 
   const paths = uniqueById(rawPaths)
     .filter(isPath)
@@ -208,12 +210,14 @@ export function resetTransmissionCatalog(): TransmissionCatalog {
 
 /** أدوات استعلام صغيرة حتى لا تكرر الواجهات الترتيب والفلترة. */
 export function catalogNarratorsInOrder(catalog: TransmissionCatalog): Narrator[] {
-  return [...catalog.narrators].sort(
-    (a, b) =>
-      (a.legacyOrderInTayyibah ?? 999) - (b.legacyOrderInTayyibah ?? 999) ||
+  return [...catalog.narrators].sort((a, b) => {
+    const imamOrderA = catalog.imams.find((imam) => imam.id === a.imamId)?.order ?? 999;
+    const imamOrderB = catalog.imams.find((imam) => imam.id === b.imamId)?.order ?? 999;
+    return imamOrderA - imamOrderB ||
       a.order - b.order ||
-      a.name.localeCompare(b.name, 'ar')
-  );
+      (a.legacyOrderInTayyibah ?? 999) - (b.legacyOrderInTayyibah ?? 999) ||
+      a.name.localeCompare(b.name, 'ar');
+  });
 }
 
 export function catalogImamsInOrder(catalog: TransmissionCatalog): ReadingImam[] {

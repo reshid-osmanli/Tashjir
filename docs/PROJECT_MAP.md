@@ -168,15 +168,15 @@ This map is generated from `src/ui/feature-registry.ts`; exact interactive-eleme
 - **Entry and primary files:** `src/app/(dashboard)/admin/page.tsx`, `src/lib/transmissions/catalog.ts`
 - **Components:** `AdminPage`, `TransmissionManager`, `TransmissionEditor`
 - **State/persistence owners:** `src/lib/transmissions/catalog.ts`
-- **Engine and data dependencies:** `src/lib/tashjeer/engine-settings.ts`
-- **Focused tests:** `tests/catalog-order.test.ts`
+- **Engine and data dependencies:** `src/lib/tashjeer/engine-settings.ts`, `src/lib/tashjeer/reader-symbols.ts`
+- **Focused tests:** `tests/catalog-order.test.ts`, `tests/reader-symbols.test.ts`
 
 | Layer | UI identities | Owning files/systems |
 |---|---|---|
-| UI | `A028`, `A260`, `A261`, `A262` | `src/app/(dashboard)/admin/page.tsx` |
-| Store | `A261`, `A262` | `src/lib/transmissions/catalog.ts` |
-| Engine | `A260` | `src/lib/tashjeer/engine-settings.ts` |
-| Tests | `A028`, `A261` | `tests/catalog-order.test.ts` |
+| UI | `A028`, `A260`, `A261`, `A262`, `A2219`, `A2220` | `src/app/(dashboard)/admin/page.tsx` |
+| Store | `A261`, `A262`, `A2219`, `A2220` | `src/lib/transmissions/catalog.ts` |
+| Engine | `A260`, `A2219`, `A2220` | `src/lib/tashjeer/engine-settings.ts`, `src/lib/tashjeer/reader-symbols.ts` |
+| Tests | `A028`, `A261`, `A2219`, `A2220` | `tests/catalog-order.test.ts`, `tests/reader-symbols.test.ts` |
 
 ## A010 — Settings
 

@@ -178,6 +178,49 @@ describe('اختصار البطاقات', () => {
     expect(chips[1].id).toBe('imam-asim');
   });
 
+  it('يعكس ترتيب الإمام والراوي والطريق المحفوظ في لوحة الإدارة على بطاقات التشجير', () => {
+    const base = createDefaultTransmissionCatalog();
+    const reordered = normalizeTransmissionCatalog({
+      ...base,
+      imams: base.imams.map((imam) =>
+        imam.id === 'imam-asim' ? { ...imam, order: 1 }
+          : imam.id === 'imam-nafi' ? { ...imam, order: 2 }
+            : imam
+      ),
+      narrators: base.narrators.map((narrator) =>
+        narrator.id === 'narrator-warsh' ? { ...narrator, order: 1 }
+          : narrator.id === 'narrator-qalun' ? { ...narrator, order: 2 }
+            : narrator
+      ),
+      paths: [
+        ...base.paths,
+        {
+          ...base.paths.find((path) => path.id === 'path-warsh-al-asbahani')!,
+          id: 'path-warsh-extra-test',
+          shortName: 'ورش / طريق اختباري',
+          fullName: 'طريق اختباري عن ورش',
+          code: 'warsh-extra-test',
+          order: 3,
+        },
+      ],
+    });
+
+    const readerChips = chipsForUnits([
+      { narratorId: 'narrator-qalun' },
+      { narratorId: 'narrator-hafs' },
+    ], reordered);
+    expect(readerChips.map((chip) => chip.id)).toEqual(['narrator-hafs', 'narrator-qalun']);
+
+    const routeChips = chipsForUnits([
+      { narratorId: 'narrator-warsh', pathId: 'path-warsh-extra-test' },
+      { narratorId: 'narrator-warsh', pathId: 'path-warsh-al-asbahani' },
+    ], reordered);
+    expect(routeChips.map((chip) => chip.id)).toEqual([
+      'path-warsh-al-asbahani',
+      'path-warsh-extra-test',
+    ]);
+  });
+
   it('يصف البطاقات وصفا مفهوما للمراجعة', () => {
     const chips = resolveReaderChips({ kind: 'IMAMS', imamIds: ['imam-nafi'] });
     expect(describeReaderChips(chips)).toBe('نافع (بكماله)');
