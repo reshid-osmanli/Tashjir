@@ -168,7 +168,7 @@ This map is generated from `src/ui/feature-registry.ts`; exact interactive-eleme
 - **Entry and primary files:** `src/app/(dashboard)/admin/page.tsx`, `src/lib/transmissions/catalog.ts`
 - **Components:** `AdminPage`, `TransmissionManager`, `TransmissionEditor`
 - **State/persistence owners:** `src/lib/transmissions/catalog.ts`
-- **Engine and data dependencies:** `src/lib/tashjeer/engine-settings.ts`
+- **Engine and data dependencies:** `src/lib/tashjeer/engine-settings.ts`, `src/lib/tashjeer/reader-symbols.ts`
 - **Focused tests:** `tests/catalog-order.test.ts`, `tests/reader-symbols.test.ts`
 
 | Layer | UI identities | Owning files/systems |
