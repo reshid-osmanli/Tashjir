@@ -1681,6 +1681,127 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     return 'أُعيد الأصلان؛ يمكن التراجع عن الفك.';
   },
 
+
+  requestTransferEntryToLine: async ({ sourceLineId, sourceVariantId, sourceAlternativeId, targetLineId, targetFaceKey, mode }) => {
+    const document = get().document;
+    if (!document) return 'لا مستند مفتوح.';
+    if (lineOrderIsFiltered(get().filter, document)) {
+      return 'ألغِ تصفية الأسطر قبل نسخ أو نقل حكم منفرد لحماية العناصر المخفية.';
+    }
+    if (sourceLineId === targetLineId) return 'اختر سطرًا آخر؛ لم تتغير البيانات.';
+
+    const effective = getEffectiveVariants(document);
+    const source = effective.find((variant) => variant.id === sourceVariantId);
+    const alternative = source?.alternatives.find((item) => item.id === sourceAlternativeId);
+    const separator = targetFaceKey.indexOf('::');
+    if (!source || !alternative || separator < 0) return 'تعذّر العثور على الحكم المصدر أو الوجه الهدف.';
+    const targetVariantId = targetFaceKey.slice(0, separator);
+    const targetAlternativeId = targetFaceKey.slice(separator + 2);
+    const target = effective.find((variant) => variant.id === targetVariantId);
+    if (!target?.alternatives.some((item) => item.id === targetAlternativeId)) {
+      return 'الوجه الهدف لم يعد موجودًا؛ لم يتغير شيء.';
+    }
+    if (sourceVariantId === targetVariantId && sourceAlternativeId === targetAlternativeId) {
+      return 'لا يمكن إلحاق الحكم بنفسه.';
+    }
+
+    const sourceLocked = document.lines?.some((line) => line.id === sourceLineId && line.locked);
+    const targetLocked = document.lines?.some((line) => line.id === targetLineId && line.locked);
+    if (targetLocked || (mode === 'MOVE' && sourceLocked)) {
+      return 'أحد السطرين مقفل؛ لم تُنفّذ العملية.';
+    }
+
+    const fromFaceKey = sourceVariantId + '::' + sourceAlternativeId;
+    const duplicate = (document.links ?? []).some((link) =>
+      link.kind === 'DIFFERENCE_TO_LINE' &&
+      link.from.id === fromFaceKey &&
+      link.to.id === targetFaceKey &&
+      link.relation === 'MERGE'
+    );
+    if (duplicate) return 'هذا الحكم مرتبط بالسطر الهدف بالفعل.';
+
+    const now = new Date().toISOString();
+    let copiedVariant: Variant | null = null;
+    let sourceEndpoint: LinkEndpoint;
+    if (mode === 'COPY') {
+      const copiedAlternativeId = createEntityId('face');
+      const copiedVariantId = createEntityId('variant');
+      const copiedAlternative: VariantAlternative = {
+        ...structuredClone(alternative),
+        id: copiedAlternativeId,
+        copiedFrom: alternative.id,
+        source: 'editor',
+        createdAt: now,
+        updatedAt: now,
+      };
+      copiedVariant = {
+        ...structuredClone(source),
+        id: copiedVariantId,
+        copiedFrom: source.id,
+        title: source.title + ' — نسخة من حكم',
+        source: 'editor',
+        origin: 'EDITOR',
+        alternatives: [copiedAlternative],
+        alternativeOrder: [copiedAlternativeId],
+        createdAt: now,
+        updatedAt: now,
+      };
+      delete copiedVariant.engineSnapshot;
+      delete copiedVariant.editorModifiedAt;
+      delete copiedVariant.isGlobalDerived;
+      delete copiedVariant.globalRuleId;
+      delete copiedVariant.hasLocalOverride;
+      delete copiedVariant.globalMatchedText;
+      delete copiedVariant.globalMatch;
+      sourceEndpoint = { type: 'RULE', id: copiedVariantId };
+    } else {
+      sourceEndpoint = { type: 'FACE', id: fromFaceKey };
+    }
+
+    const link: TashjeerLink = {
+      id: createEntityId('link'),
+      ayahKey: document.ayahKey,
+      kind: 'DIFFERENCE_TO_LINE',
+      relation: 'MERGE',
+      from: sourceEndpoint,
+      to: { type: 'FACE', id: targetFaceKey },
+      notes: mode === 'COPY'
+        ? 'نسخ حكم واحد من داخل سطر وإلحاقه بالسطر الهدف'
+        : 'نقل حكم واحد من داخل سطر مع إبقاء بقية أحكام المصدر في مواضعها',
+      origin: 'EDITOR',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const accepted = await confirmAction({
+      title: mode === 'COPY' ? 'نسخ هذا الحكم وحده إلى السطر الهدف؟' : 'نقل هذا الحكم وحده إلى السطر الهدف؟',
+      message: mode === 'COPY'
+        ? 'سيُنشأ اختلاف مستقل يحمل هذا الحكم وحده من «' + source.title + '»، ثم يُلحق بالسطر المحدد. يبقى الحكم الأصلي وسائر أحكام السطر دون تغيير.'
+        : 'سينتقل هذا الحكم وحده من «' + source.title + '» إلى السطر المحدد. تبقى بقية أحكام السطر المصدر في مواضعها، وتُحفظ هوية الحكم وعلاقاته.',
+      impacts: [{ label: 'أحكام مستهدفة', count: 1 }, { label: 'علاقات محلية', count: 1 }],
+      undoable: true,
+      confirmLabel: mode === 'COPY' ? 'نسخ الحكم' : 'نقل الحكم',
+      tone: 'default',
+    });
+    if (!accepted) return 'أُلغيَت العملية؛ لم تتغير البيانات.';
+    if (get().document !== document) return 'تغيّر المستند أثناء التأكيد؛ أعد العملية.';
+
+    mutate(set, get, (current) => ({
+      ...current,
+      variants: copiedVariant ? [...current.variants, copiedVariant] : current.variants,
+      links: [...(current.links ?? []), link],
+    }), {
+      action: mode === 'COPY' ? 'نسخ حكم منفرد إلى سطر' : 'نقل حكم منفرد إلى سطر',
+      targetType: 'VARIANT',
+      targetId: copiedVariant?.id ?? sourceVariantId,
+      summary: (mode === 'COPY' ? 'نسخ' : 'نقل') + ' الحكم «' + (alternative.ruleLabel ?? alternative.label) + '» وحده إلى سطر آخر',
+      changes: [{ field: 'links', before: document.links ?? [], after: [...(document.links ?? []), link] }],
+    });
+    return mode === 'COPY'
+      ? 'نُسخ الحكم وحده إلى السطر الهدف؛ بقي الأصل وبقية أحكام السطر كما هي. يمكن التراجع.'
+      : 'نُقل الحكم وحده إلى السطر الهدف؛ بقيت بقية أحكام المصدر كما هي. يمكن التراجع.';
+  },
+
   clearLinkDecision: () => set({ lastLinkDecision: null }),
   requestWhy: (request) => set({ pendingWhy: request }),
   requestLink: (source) => set((state) => ({
