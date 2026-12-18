@@ -31193,7 +31193,14 @@
 - **Status:** `active`
 - **Dependencies:** —
 - **Related UI IDs:** —
-- **Code references (not UI IDs):** `onClick<br>          ? (event) => {<br>              event.stopPropagation();<br>              onClick();<br>            }<br>          : undefined`
+- **Code references (not UI IDs):** `
+        onClick
+          ? (event) => {
+              event.stopPropagation();
+              onClick();
+            }
+          : undefined
+      `, `onEntryPointerDown`, `onEntryPointerMove`, `onEntryPointerUp`, `onEntryPointerCancel`
 
 </details>
 
