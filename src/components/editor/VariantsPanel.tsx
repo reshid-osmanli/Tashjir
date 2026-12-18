@@ -187,7 +187,10 @@ export function VariantsPanel() {
 
   const openGeneralization = (variant: Variant, closeEditor = false) => {
     const range = generalizationRangeFor(variant);
-    const first = variant.alternatives.find((alternative) => !alternative.isBase);
+    const selectedFace = selectedVariantId === variant.id
+      ? variant.alternatives.find((alternative) => alternative.id === selectedAlternativeId && !alternative.isBase)
+      : undefined;
+    const first = selectedFace ?? variant.alternatives.find((alternative) => !alternative.isBase);
     if (!range || !first) {
       setGlobalNotice('لا يمكن تعميم هذا الاختلاف تلقائيا: اختر موضعا متصلا ووجها غير أساسي أولا.');
       return;
