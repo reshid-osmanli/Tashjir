@@ -81,12 +81,12 @@ export const FEATURE_REGISTRY = [
       'tests/e2e/editor-ph3.spec.ts',
     ],
     impactMap: [
-      { layer: 'UI', files: ['src/app/(dashboard)/editor/page.tsx', 'src/components/editor/'], uiIds: ['A020', 'A100', 'A101', 'A107', 'A111', 'A113', 'A114', 'A1448', 'A1450', 'A2213', 'A2214', 'A2215', 'A2216'], notes: 'Page composition, toolbar, navigator, canvas, engine-order diagnostics, entry-level transfer, properties, and difference panel.' },
+      { layer: 'UI', files: ['src/app/(dashboard)/editor/page.tsx', 'src/components/editor/'], uiIds: ['A020', 'A100', 'A101', 'A107', 'A111', 'A113', 'A114', 'A1448', 'A1450', 'A2213', 'A2214', 'A2215', 'A2216', 'A2217', 'A2218'], notes: 'Page composition, toolbar, navigator, canvas, engine-order diagnostics, entry-level transfer, properties, and difference panel.' },
       { layer: 'Store', files: ['src/stores/editor-store.ts', 'src/lib/editor/selection-store.ts'], uiIds: ['A103', 'A104', 'A129'], notes: 'Shared document state, undo/redo, selection, clipboard, and panel state.' },
       { layer: 'Engine', files: ['src/lib/tashjeer/'], uiIds: ['A111', 'A123', 'A128', 'A2213', 'A2214'], notes: 'Layout, branch generation, smart-create, ordering diagnostics, relations, merge, and bulk-operation APIs. UI-only changes must not alter these.' },
       { layer: 'Data Model', files: ['src/types/tashjeer.ts', 'src/lib/tashjeer/model/v8.ts'], uiIds: ['A114', 'A121', 'A128'], notes: 'Document, difference/variant, relation, line/segment, and correction records.' },
       { layer: 'Persistence', files: ['src/lib/storage/document-store.ts', 'src/lib/storage/global-rules-store.ts'], uiIds: ['A134', 'A143', 'A144'], notes: 'Local document and global-rule storage; only change when the request explicitly reaches persistence.' },
-      { layer: 'Tests', files: ['tests/editor-*.test.ts', 'tests/entry-transfer.test.ts', 'tests/order-trace.test.ts', 'tests/package0*.test.ts'], uiIds: ['A020', 'A333', 'A421', 'A2213', 'A2214', 'A2215'], notes: 'Regression coverage for editing, single-entry copy/move, engine-order diagnostics, bulk operations, wizard, undo/redo, and identity mapping.' },
+      { layer: 'Tests', files: ['tests/editor-*.test.ts', 'tests/entry-transfer.test.ts', 'tests/order-trace.test.ts', 'tests/package0*.test.ts'], uiIds: ['A020', 'A333', 'A421', 'A2213', 'A2214', 'A2215', 'A2217', 'A2218'], notes: 'Regression coverage for editing, single-entry copy/move, engine-order diagnostics, bulk operations, wizard, undo/redo, and identity mapping.' },
     ],
   },
   {
