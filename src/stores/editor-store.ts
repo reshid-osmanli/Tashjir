@@ -452,6 +452,15 @@ interface EditorState {
   clearLinkDecision: () => void;
   requestMergeLines: (rendered: ClassicLine[], fromId: string, toId: string) => Promise<string>;
   requestUnmergeLines: (relationId: string) => Promise<string>;
+  /** نسخ أو نقل حكم واحد من داخل سطر إلى سطر آخر دون جرّ بقية أحكام المصدر. */
+  requestTransferEntryToLine: (input: {
+    sourceLineId: string;
+    sourceVariantId: string;
+    sourceAlternativeId: string;
+    targetLineId: string;
+    targetFaceKey: string;
+    mode: 'COPY' | 'MOVE';
+  }) => Promise<string>;
   /**
    * طلب فتح حوار «لماذا؟» من رابط عميق (/editor?ayah=&variant=&why=1) أو من
    * صفحة التتبع؛ لوحة الخصائص تستهلكه وتصفّره. قد يحمل معرّف قاعدة استوديو
