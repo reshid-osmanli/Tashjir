@@ -370,7 +370,7 @@ function TransmissionManager({
           <Empty text="لا يوجد قارئ في الكتالوج. أضف قارئا أولا." />
         ) : (
           <div className="space-y-3">
-            {imams.map((imam) => {
+            {imams.map((imam, imamIndex) => {
               const imamNarrators = narrators.filter((narrator) => narrator.imamId === imam.id);
               return (
                 <section key={imam.id} data-ui-id="A263" data-ui-instance={imam.id} className={`overflow-hidden rounded-xl border border-stone-200 bg-white ${dropClass(imam.id)}`} {...dragProps('IMAM', imam.id)}>
@@ -391,11 +391,11 @@ function TransmissionManager({
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button data-ui-id="A2219" data-ui-instance={`IMAM:${imam.id}`} type="button"
-                        disabled={imam.order <= 1} title="تقديم القارئ" aria-label={`تقديم القارئ ${imam.name}`}
+                        disabled={imamIndex === 0} title="تقديم القارئ" aria-label={`تقديم القارئ ${imam.name}`}
                         onClick={(event) => { event.stopPropagation(); moveByStep('IMAM', imam.id, -1); }}
                         className="rounded border border-stone-300 px-1.5 py-1 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↑</button>
                       <button data-ui-id="A2220" data-ui-instance={`IMAM:${imam.id}`} type="button"
-                        disabled={imam.order >= imams.length} title="تأخير القارئ" aria-label={`تأخير القارئ ${imam.name}`}
+                        disabled={imamIndex === imams.length - 1} title="تأخير القارئ" aria-label={`تأخير القارئ ${imam.name}`}
                         onClick={(event) => { event.stopPropagation(); moveByStep('IMAM', imam.id, 1); }}
                         className="rounded border border-stone-300 px-1.5 py-1 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↓</button>
                       <TinyButton data-ui-instance={String(imam.id)} data-ui-id="A511" onClick={() => onOpenEditor({ kind: 'NARRATOR', imamId: imam.id })}>إضافة راوٍ</TinyButton>
@@ -408,7 +408,7 @@ function TransmissionManager({
                     <p className="px-4 py-3 text-xs text-stone-500">لا يوجد رواة مسجلون لهذا القارئ.</p>
                   ) : (
                     <ul data-ui-instance={String(imam.id)} data-ui-id="A514" className="divide-y divide-stone-100">
-                      {imamNarrators.map((narrator) => {
+                      {imamNarrators.map((narrator, narratorIndex) => {
                         const paths = catalogPathsForNarrator(catalog, narrator.id);
                         return (
                           <li key={narrator.id} data-ui-id="A263" data-ui-instance={narrator.id} className={`px-4 py-3 ${dropClass(narrator.id)}`} {...dragProps('NARRATOR', narrator.id, imam.id)}>
@@ -425,11 +425,11 @@ function TransmissionManager({
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <button data-ui-id="A2219" data-ui-instance={`NARRATOR:${narrator.id}`} type="button"
-                                  disabled={narrator.order <= 1} title="تقديم الراوي" aria-label={`تقديم الراوي ${narrator.name}`}
+                                  disabled={narratorIndex === 0} title="تقديم الراوي" aria-label={`تقديم الراوي ${narrator.name}`}
                                   onClick={(event) => { event.stopPropagation(); moveByStep('NARRATOR', narrator.id, -1, imam.id); }}
                                   className="rounded border border-stone-300 px-1.5 py-1 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↑</button>
                                 <button data-ui-id="A2220" data-ui-instance={`NARRATOR:${narrator.id}`} type="button"
-                                  disabled={narrator.order >= imamNarrators.length} title="تأخير الراوي" aria-label={`تأخير الراوي ${narrator.name}`}
+                                  disabled={narratorIndex === imamNarrators.length - 1} title="تأخير الراوي" aria-label={`تأخير الراوي ${narrator.name}`}
                                   onClick={(event) => { event.stopPropagation(); moveByStep('NARRATOR', narrator.id, 1, imam.id); }}
                                   className="rounded border border-stone-300 px-1.5 py-1 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↓</button>
                                 <TinyButton data-ui-instance={String(narrator.id)} data-ui-id="A515" onClick={() => onOpenEditor({ kind: 'PATH', narratorId: narrator.id })}>إضافة طريق</TinyButton>
@@ -440,7 +440,7 @@ function TransmissionManager({
 
                             {paths.length > 0 && (
                               <ul data-ui-instance={String(narrator.id)} data-ui-id="A518" className="mt-2 grid gap-1 sm:grid-cols-2">
-                                {paths.map((path) => (
+                                {paths.map((path, pathIndex) => (
                                   <li key={path.id} data-ui-id="A263" data-ui-instance={path.id} className={`flex items-center justify-between gap-2 rounded border border-stone-100 bg-stone-50 px-2 py-1.5 ${dropClass(path.id)}`} {...dragProps('PATH', path.id, narrator.id)}>
                                     <span className="cursor-grab select-none text-stone-300 hover:text-stone-500 active:cursor-grabbing" title="اسحب لإعادة ترتيب طرق هذا الراوي" aria-hidden>⠿</span>
                                     <span className="min-w-0 flex-1">
@@ -452,11 +452,11 @@ function TransmissionManager({
                                     </span>
                                     <span className="flex shrink-0 items-center gap-1">
                                       <button data-ui-id="A2219" data-ui-instance={`PATH:${path.id}`} type="button"
-                                        disabled={path.order <= 1} title="تقديم الطريق" aria-label={`تقديم الطريق ${path.shortName}`}
+                                        disabled={pathIndex === 0} title="تقديم الطريق" aria-label={`تقديم الطريق ${path.shortName}`}
                                         onClick={(event) => { event.stopPropagation(); moveByStep('PATH', path.id, -1, narrator.id); }}
                                         className="rounded border border-stone-300 px-1.5 py-0.5 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↑</button>
                                       <button data-ui-id="A2220" data-ui-instance={`PATH:${path.id}`} type="button"
-                                        disabled={path.order >= paths.length} title="تأخير الطريق" aria-label={`تأخير الطريق ${path.shortName}`}
+                                        disabled={pathIndex === paths.length - 1} title="تأخير الطريق" aria-label={`تأخير الطريق ${path.shortName}`}
                                         onClick={(event) => { event.stopPropagation(); moveByStep('PATH', path.id, 1, narrator.id); }}
                                         className="rounded border border-stone-300 px-1.5 py-0.5 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↓</button>
                                       <button data-ui-instance={String(path.id)} data-ui-id="A519" type="button" onClick={() => onOpenEditor({ kind: 'PATH', id: path.id })} className="text-[10px] text-emerald-800 hover:underline">تعديل</button>
