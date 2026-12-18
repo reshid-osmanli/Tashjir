@@ -17,7 +17,7 @@
 import { create } from 'zustand';
 import { mergeLines, unmergeLines } from '@/lib/tashjeer/merge-operations';
 import { resolveLineMerge } from '@/lib/tashjeer/decision/line-merge';
-import { snapshotClipboard, pasteClipboard, clipboardCount, pasteAnchorFace, cloneRulesForClipboard, type EditorClipboard, type PasteLineAnchor } from '@/lib/tashjeer/clipboard';
+import { snapshotClipboard, pasteClipboard, clipboardCount, pasteAnchorFace, cloneRulesForClipboard, transferEntryToLine, type EditorClipboard, type PasteLineAnchor, type EntryTransferMode } from '@/lib/tashjeer/clipboard';
 export type { EditorClipboard } from '@/lib/tashjeer/clipboard';
 import { confirmAction } from '@/lib/ui/confirm-store';
 import { toArabicDigits } from '@/lib/utils/arabic-numbers';
@@ -43,6 +43,7 @@ import {
   type LineSegment,
   type Variant,
   type VariantAlternative,
+  type ReadingScope,
   type VerificationStatus,
   type ViewFilter,
 } from '@/types/tashjeer';
@@ -565,6 +566,15 @@ interface EditorState {
   cutSelection: () => void;
   pasteSelection: () => void;
   requestPasteSelection: () => Promise<void>;
+  /** ينسخ/ينقل أداة واحدة من A1450 إلى سطر آخر، دون بقية أحكام السطر. */
+  transferEntryToLine: (input: {
+    sourceVariantId: string;
+    sourceAlternativeId: string;
+    targetFaceKey: string;
+    mode: EntryTransferMode;
+    sourceScope?: ReadingScope;
+    remainingSourceScope?: ReadingScope | null;
+  }) => string;
   clipboardNotice: string;
   /** ينسخ عدة أوجه من موضع واحد (تحديد بالنقر + Shift/Ctrl) — FR-ED-06. */
   copyFaces: (variantId: string, faceIds: string[]) => void;
@@ -2411,6 +2421,45 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     } else {
       set({ clipboard: null, clipboardNotice: 'النسخ بهذا المستوى غير متاح بعد؛ حُفظت البيانات دون تغيير.' });
     }
+  },
+  transferEntryToLine: ({ sourceVariantId, sourceAlternativeId, targetFaceKey, mode, sourceScope, remainingSourceScope }) => {
+    const document = get().document;
+    if (!document) return 'لا يوجد مستند مفتوح.';
+    const result = transferEntryToLine(
+      document,
+      getEffectiveVariants(document),
+      sourceVariantId,
+      sourceAlternativeId,
+      targetFaceKey,
+      mode,
+      sourceScope,
+      remainingSourceScope
+    );
+    if (result.error) {
+      set({ clipboardNotice: result.error });
+      return result.error;
+    }
+    if (!result.differenceId) return 'تعذّر إنشاء الأداة المنقولة؛ لم يتغير المستند.';
+
+    mutate(set, get, () => result.document, {
+      action: mode === 'COPY' ? 'نسخ أداة من سطر' : 'نقل أداة بين سطرين',
+      targetType: 'VARIANT',
+      targetId: result.differenceId,
+      summary: mode === 'COPY'
+        ? 'نسخ وجه واحد فقط بمعرّف مستقل وإلحاقه بالسطر الهدف'
+        : 'نقل وجه واحد فقط مع إبقاء بقية أحكام السطر المصدر كما هي',
+      changes: [{
+        field: 'variants/links',
+        before: { variants: document.variants, links: document.links ?? [] },
+        after: { variants: result.document.variants, links: result.document.links ?? [] },
+      }],
+    });
+
+    const message = mode === 'COPY'
+      ? 'نُسخت الأداة وحدها إلى السطر الهدف؛ بقي السطر الأصلي وبقية أحكامه كما هي. يمكن التراجع.'
+      : 'نُقلت الأداة وحدها إلى السطر الهدف؛ بقيت بقية أحكام السطر الأصلي كما هي. يمكن التراجع.';
+    set({ clipboardNotice: message });
+    return message;
   },
   copyFaces: (variantId, faceIds) => {
     const doc = get().document;

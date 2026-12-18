@@ -20,9 +20,50 @@ import {
 } from '@/lib/transmissions/catalog';
 
 describe('رمز الإمام', () => {
-  it('للأئمة العشرة رموز افتراضية في البذرة', () => {
-    expect(getImamSymbol('imam-nafi')).toBe('أ');
-    expect(getImamSymbol('imam-asim')).toBe('ذ');
+  it('يطابق رموز الأئمة ترتيب طيبة النشر ويترك خلف العاشر بلا رمز', () => {
+    expect([
+      'imam-nafi', 'imam-ibn-kathir', 'imam-abu-amr', 'imam-ibn-amir',
+      'imam-asim', 'imam-hamzah', 'imam-al-kisai', 'imam-abu-jafar',
+      'imam-yaqub', 'imam-khalaf',
+    ].map((id) => getImamSymbol(id))).toEqual(['أ', 'د', 'ح', 'ك', 'ن', 'ف', 'ر', 'ث', 'ظ', '']);
+  });
+
+
+  it('يرقّي الرموز الافتراضية القديمة المحفوظة ويحفظ الرمز الذي خصصه المشرف', () => {
+    const base = createDefaultTransmissionCatalog();
+    const oldImams: Record<string, string> = {
+      'imam-nafi': 'أ', 'imam-ibn-kathir': 'ت', 'imam-abu-amr': 'ث',
+      'imam-ibn-amir': 'خ', 'imam-asim': 'ذ', 'imam-hamzah': 'ض',
+      'imam-al-kisai': 'ظ', 'imam-abu-jafar': 'غ', 'imam-yaqub': 'ش',
+      'imam-khalaf': 'خل',
+    };
+    const oldNarrators: Record<string, string> = {
+      'narrator-qalun': 'ب', 'narrator-warsh': 'ج', 'narrator-al-bazzi': 'د',
+      'narrator-qunbul': 'هـ', 'narrator-al-duri-abu-amr': 'و', 'narrator-al-susi': 'ز',
+      'narrator-hisham': 'ح', 'narrator-ibn-dhakwan': 'ط', 'narrator-hafs': '',
+      'narrator-shubah': 'ي', 'narrator-khalaf-hamzah': 'ك', 'narrator-khallad': 'ل',
+      'narrator-al-layth': 'م', 'narrator-al-duri-kisai': 'ن', 'narrator-ibn-wardan': 'س',
+      'narrator-ibn-jammaz': 'ع', 'narrator-ruways': 'ف', 'narrator-rawh': 'ص',
+      'narrator-idris': 'ق', 'narrator-ishaq': 'ر',
+    };
+    const catalog = normalizeTransmissionCatalog({
+      ...base,
+      imams: base.imams.map((imam) => ({
+        ...imam,
+        symbol: imam.id === 'imam-nafi' ? 'رمز خاص' : oldImams[imam.id],
+      })),
+      narrators: base.narrators.map((narrator) => ({
+        ...narrator,
+        symbol: oldNarrators[narrator.id],
+      })),
+    });
+
+    expect(catalog.imams.find((imam) => imam.id === 'imam-nafi')?.symbol).toBe('رمز خاص');
+    expect(catalog.imams.find((imam) => imam.id === 'imam-ibn-kathir')?.symbol).toBe('د');
+    expect(catalog.imams.find((imam) => imam.id === 'imam-khalaf')?.symbol).toBe('');
+    expect(catalog.narrators.find((item) => item.id === 'narrator-al-bazzi')?.symbol).toBe('ه');
+    expect(catalog.narrators.find((item) => item.id === 'narrator-hafs')?.symbol).toBe('ع');
+    expect(catalog.narrators.find((item) => item.id === 'narrator-idris')?.symbol).toBe('');
   });
 
   it('يتقدّم رمز لوحة التحكم على البذرة', () => {
@@ -35,6 +76,36 @@ describe('رمز الإمام', () => {
     });
 
     expect(getImamSymbol('imam-nafi', catalog)).toBe('ن');
+  });
+});
+
+
+describe('رموز الرواة في طيبة النشر', () => {
+  it('يوزّع رموز الثلاثيات على الرواة بالترتيب الصحيح', () => {
+    const expected: Array<[string, string]> = [
+      ['narrator-qalun', 'ب'],
+      ['narrator-warsh', 'ج'],
+      ['narrator-al-bazzi', 'ه'],
+      ['narrator-qunbul', 'ز'],
+      ['narrator-al-duri-abu-amr', 'ط'],
+      ['narrator-al-susi', 'ي'],
+      ['narrator-hisham', 'ل'],
+      ['narrator-ibn-dhakwan', 'م'],
+      ['narrator-shubah', 'ص'],
+      ['narrator-hafs', 'ع'],
+      ['narrator-khalaf-hamzah', 'ض'],
+      ['narrator-khallad', 'ق'],
+      ['narrator-al-layth', 'س'],
+      ['narrator-al-duri-kisai', 'ت'],
+      ['narrator-ibn-wardan', 'خ'],
+      ['narrator-ibn-jammaz', 'ذ'],
+      ['narrator-ruways', 'غ'],
+      ['narrator-rawh', 'ش'],
+      ['narrator-idris', ''],
+      ['narrator-ishaq', ''],
+    ];
+    const catalog = createDefaultTransmissionCatalog();
+    expect(catalog.narrators.map(({ id, symbol }) => [id, symbol])).toEqual(expected);
   });
 });
 
