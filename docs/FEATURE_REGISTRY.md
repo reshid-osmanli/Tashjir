@@ -40,12 +40,12 @@ Feature definitions live in `src/ui/feature-registry.ts`. This document is gener
 
 | Layer | UI IDs | Files / systems | Notes |
 |---|---|---|---|
-| UI | `A020`, `A100`, `A101`, `A107`, `A111`, `A113`, `A114`, `A1448`, `A1450`, `A2213`, `A2214`, `A2215`, `A2216` | `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/` | Page composition, toolbar, navigator, canvas, engine-order diagnostics, entry-level transfer, properties, and difference panel. |
+| UI | `A020`, `A100`, `A101`, `A107`, `A111`, `A113`, `A114`, `A1448`, `A1450`, `A2213`, `A2214`, `A2215`, `A2216`, `A2217`, `A2218` | `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/` | Page composition, toolbar, navigator, canvas, engine-order diagnostics, entry-level transfer, properties, and difference panel. |
 | Store | `A103`, `A104`, `A129` | `src/stores/editor-store.ts`, `src/lib/editor/selection-store.ts` | Shared document state, undo/redo, selection, clipboard, and panel state. |
 | Engine | `A111`, `A123`, `A128`, `A2213`, `A2214` | `src/lib/tashjeer/` | Layout, branch generation, smart-create, ordering diagnostics, relations, merge, and bulk-operation APIs. UI-only changes must not alter these. |
 | Data Model | `A114`, `A121`, `A128` | `src/types/tashjeer.ts`, `src/lib/tashjeer/model/v8.ts` | Document, difference/variant, relation, line/segment, and correction records. |
 | Persistence | `A134`, `A143`, `A144` | `src/lib/storage/document-store.ts`, `src/lib/storage/global-rules-store.ts` | Local document and global-rule storage; only change when the request explicitly reaches persistence. |
-| Tests | `A020`, `A333`, `A421`, `A2213`, `A2214`, `A2215` | `tests/editor-*.test.ts`, `tests/entry-transfer.test.ts`, `tests/order-trace.test.ts`, `tests/package0*.test.ts` | Regression coverage for editing, single-entry copy/move, engine-order diagnostics, bulk operations, wizard, undo/redo, and identity mapping. |
+| Tests | `A020`, `A333`, `A421`, `A2213`, `A2214`, `A2215`, `A2217`, `A2218` | `tests/editor-*.test.ts`, `tests/entry-transfer.test.ts`, `tests/order-trace.test.ts`, `tests/package0*.test.ts` | Regression coverage for editing, single-entry copy/move, engine-order diagnostics, bulk operations, wizard, undo/redo, and identity mapping. |
 
 ## A002 — Engine Studio
 
