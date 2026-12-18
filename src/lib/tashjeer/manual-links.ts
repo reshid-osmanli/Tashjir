@@ -159,6 +159,9 @@ export function applyManualLinks(
       target.startPosition = Math.min(target.startPosition, segment.startPosition);
       target.endPosition = Math.max(target.endPosition, segment.endPosition);
       target.linkIds = [...(target.linkIds ?? []), link.id];
+      if (target.orderTrace) {
+        target.orderTrace = { ...target.orderTrace, adjustedByEditor: true };
+      }
       appliedMergeIds.push(link.id);
     }
   }
