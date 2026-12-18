@@ -487,9 +487,9 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
 
   const onEntryPointerDown = (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
     if (!event.isPrimary || event.button !== 0 || (!event.ctrlKey && !event.metaKey)) return;
+    if (readOnly || currentTool !== 'select' || !entry.variantId || !entry.alternativeId) return;
     event.preventDefault();
     event.stopPropagation();
-    if (readOnly || currentTool !== 'select' || !entry.variantId || !entry.alternativeId) return;
 
     if (document?.lines?.some((saved) => saved.id === line.id && saved.locked)) {
       setLineOrderNotice('هذا السطر مقفل ولا يمكن نقل أداة منه.');
@@ -553,9 +553,10 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     if (!active || active.pointerId !== event.pointerId) return;
     event.preventDefault();
     event.stopPropagation();
+    // موضع الإفلات النهائي هو المرجع؛ لا نستخدم آخر هدف سابق إن انتهى المؤشر فوق فراغ.
     const target = entryDropTargetAt(event.clientX, event.clientY, active);
-    const targetFaceKey = target?.faceKey ?? active.targetFaceKey;
-    const targetLineId = target?.lineId ?? active.targetLineId;
+    const targetFaceKey = target?.faceKey ?? null;
+    const targetLineId = target?.lineId ?? null;
     const wasDragging = active.started;
     const mode = active.mode;
     clearEntryTransferGesture();
