@@ -81,6 +81,11 @@ export function TashjeerFigure({
   interactive = true,
   lineOrderDrag = null,
   canReorderLines = false,
+  entryDropTargetLineId = null,
+  onEntryPointerDown,
+  onEntryPointerMove,
+  onEntryPointerUp,
+  onEntryPointerCancel,
   onLineReorderPointerDown,
   onLineReorderPointerMove,
   onLineReorderPointerUp,
@@ -142,6 +147,12 @@ export function TashjeerFigure({
   interactive?: boolean;
   lineOrderDrag?: { lineId: string; offsetY: number; gapIndex: number; guideY: number } | null;
   canReorderLines?: boolean;
+  /** السطر الذي يستقبل أداة واحدة أثناء Ctrl+سحب. */
+  entryDropTargetLineId?: string | null;
+  onEntryPointerDown?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerMove?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerUp?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerCancel?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
   onLineReorderPointerDown?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
   onLineReorderPointerMove?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
   onLineReorderPointerUp?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
@@ -180,6 +191,11 @@ export function TashjeerFigure({
             line={line}
             lineOrderIndex={lineOrderIndex}
             canReorder={canReorderLines}
+            isEntryDropTarget={entryDropTargetLineId === line.id}
+            onEntryPointerDown={onEntryPointerDown ? (entry, event) => onEntryPointerDown(line, entry, event) : undefined}
+            onEntryPointerMove={onEntryPointerMove ? (entry, event) => onEntryPointerMove(line, entry, event) : undefined}
+            onEntryPointerUp={onEntryPointerUp ? (entry, event) => onEntryPointerUp(line, entry, event) : undefined}
+            onEntryPointerCancel={onEntryPointerCancel ? (entry, event) => onEntryPointerCancel(line, entry, event) : undefined}
             dragOffsetY={lineOrderDrag?.lineId === line.id ? lineOrderDrag.offsetY : 0}
             isReordering={lineOrderDrag?.lineId === line.id}
             onReorderPointerDown={onLineReorderPointerDown}
@@ -427,6 +443,11 @@ function ClassicLineShape({
   line,
   lineOrderIndex = 0,
   canReorder = false,
+  isEntryDropTarget = false,
+  onEntryPointerDown,
+  onEntryPointerMove,
+  onEntryPointerUp,
+  onEntryPointerCancel,
   dragOffsetY = 0,
   isReordering = false,
   onReorderPointerDown,
@@ -461,6 +482,11 @@ function ClassicLineShape({
   line: ClassicLine;
   lineOrderIndex?: number;
   canReorder?: boolean;
+  isEntryDropTarget?: boolean;
+  onEntryPointerDown?: (entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerMove?: (entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerUp?: (entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerCancel?: (entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
   dragOffsetY?: number;
   isReordering?: boolean;
   onReorderPointerDown?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
@@ -577,6 +603,22 @@ function ClassicLineShape({
           pointerEvents="none"
         />
       )}
+      {isEntryDropTarget && (
+        <rect
+          data-ui-id="A2215"
+          x={Math.min(startX, line.guideStartX) - 10}
+          y={line.rowY - 18}
+          width={Math.max(Math.max(endX, line.guideEndX) - Math.min(startX, line.guideStartX), 1) + 20}
+          height={36}
+          rx={8}
+          fill="#7c3aed"
+          fillOpacity={0.08}
+          stroke="#7c3aed"
+          strokeWidth={2}
+          strokeDasharray="7 4"
+          pointerEvents="none"
+        />
+      )}
       {isPulsing && (
         <rect
           x={Math.min(startX, line.guideStartX) - 6}
@@ -638,6 +680,10 @@ function ClassicLineShape({
           showMadd={showMadd}
           ruleFontSize={ruleFontSize}
           onClick={onEntryClick ? () => onEntryClick(entry) : undefined}
+          onPointerDown={onEntryPointerDown ? (event) => onEntryPointerDown(entry, event) : undefined}
+          onPointerMove={onEntryPointerMove ? (event) => onEntryPointerMove(entry, event) : undefined}
+          onPointerUp={onEntryPointerUp ? (event) => onEntryPointerUp(entry, event) : undefined}
+          onPointerCancel={onEntryPointerCancel ? (event) => onEntryPointerCancel(entry, event) : undefined}
         />
       ))}
 
@@ -719,6 +765,10 @@ function ClassicEntryShape({
   showMadd,
   ruleFontSize,
   onClick,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
 }: {
   entry: ClassicLineEntry;
   rowY: number;
@@ -734,6 +784,10 @@ function ClassicEntryShape({
   showMadd: boolean;
   ruleFontSize: number;
   onClick?: () => void;
+  onPointerDown?: (event: ReactPointerEvent<SVGGElement>) => void;
+  onPointerMove?: (event: ReactPointerEvent<SVGGElement>) => void;
+  onPointerUp?: (event: ReactPointerEvent<SVGGElement>) => void;
+  onPointerCancel?: (event: ReactPointerEvent<SVGGElement>) => void;
 }) {
   if (entry.marks.length === 0) return null;
 
@@ -759,6 +813,11 @@ function ClassicEntryShape({
       data-entry-variant={entry.variantId}
       data-entry-alternative={entry.alternativeId}
       data-entry-source={entry.source ?? 'ENGINE'}
+      data-entry-transfer-source={undefined}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
       data-local-override={entry.hasLocalOverride || undefined}
       data-entry-rank={entry.orderRank}
       data-emphases={emphases.length}
