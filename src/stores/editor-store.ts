@@ -573,6 +573,7 @@ interface EditorState {
     targetFaceKey: string;
     mode: EntryTransferMode;
     sourceScope?: ReadingScope;
+    remainingSourceScope?: ReadingScope | null;
   }) => string;
   clipboardNotice: string;
   /** ينسخ عدة أوجه من موضع واحد (تحديد بالنقر + Shift/Ctrl) — FR-ED-06. */
@@ -2421,7 +2422,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       set({ clipboard: null, clipboardNotice: 'النسخ بهذا المستوى غير متاح بعد؛ حُفظت البيانات دون تغيير.' });
     }
   },
-  transferEntryToLine: ({ sourceVariantId, sourceAlternativeId, targetFaceKey, mode, sourceScope }) => {
+  transferEntryToLine: ({ sourceVariantId, sourceAlternativeId, targetFaceKey, mode, sourceScope, remainingSourceScope }) => {
     const document = get().document;
     if (!document) return 'لا يوجد مستند مفتوح.';
     const result = transferEntryToLine(
@@ -2431,7 +2432,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       sourceAlternativeId,
       targetFaceKey,
       mode,
-      sourceScope
+      sourceScope,
+      remainingSourceScope
     );
     if (result.error) {
       set({ clipboardNotice: result.error });
