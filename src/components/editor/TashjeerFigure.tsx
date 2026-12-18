@@ -606,6 +606,7 @@ function ClassicLineShape({
       {isEntryDropTarget && (
         <rect
           data-ui-id="A2215"
+          data-ui-instance={line.id}
           x={Math.min(startX, line.guideStartX) - 10}
           y={line.rowY - 18}
           width={Math.max(Math.max(endX, line.guideEndX) - Math.min(startX, line.guideStartX), 1) + 20}
@@ -813,7 +814,6 @@ function ClassicEntryShape({
       data-entry-variant={entry.variantId}
       data-entry-alternative={entry.alternativeId}
       data-entry-source={entry.source ?? 'ENGINE'}
-      data-entry-transfer-source={undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
