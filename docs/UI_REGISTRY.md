@@ -31178,13 +31178,13 @@
 - **Component:** `ClassicEntryShape`
 - **Source:** `src/components/editor/TashjeerFigure.tsx`
 - **Purpose:** control في ClassicEntryShape: isPulsing && emphases.map((emphasis, emphasisIndex) => ( <rect key={`pulse-${entry.alternativeId}-${emphasisIndex}`} x={Math.min(emphasis.startX, emphasis.labelX) - 8} y={rowY - 16} width={Math.max(emphasis.endX - emphasis.startX, 24) + 16}.
-- **Behavior:** onClick: <br>        onClick<br>          ? (event) => {<br>              event.stopPropagation();<br>              onClick();<br>            }<br>          : undefined
-- **Constraints:** الهوية ثابتة؛ نقل العنصر يغيّر parentId لا id. نسخ البيانات تستخدم قالبًا واحدًا.
-- **Actions:** [{"event":"onClick","expression":"\n        onClick\n          ? (event) => {\n              event.stopPropagation();\n              onClick();\n            }\n          : undefined\n      "}]
+- **Behavior:** onClick: <br>        onClick<br>          ? (event) => {<br>              event.stopPropagation();<br>              onClick();<br>            }<br>          : undefined<br>      <br>Ctrl + سحب ينسخ الوجه/الحكم المحدد وحده إلى سطر آخر؛ Ctrl + Shift + سحب ينقله وحده مع بقاء بقية أحكام السطر المصدر كما هي.
+- **Constraints:** الهوية ثابتة؛ نقل العنصر يغيّر parentId لا id. نسخ البيانات تستخدم قالبًا واحدًا.<br>نقل/نسخ الأداة يتم من A1450 وحدها لا من A1448؛ لا يجوز تغيير بقية أحكام السطر أو إسقاطها، ولا نقل أداة مشتقة من قاعدة عامة مباشرة.
+- **Actions:** [{"event":"onClick","expression":"\n        onClick\n          ? (event) => {\n              event.stopPropagation();\n              onClick();\n            }\n          : undefined\n      "},{"event":"onPointerDown","expression":"onEntryPointerDown(entry, event)"},{"event":"onPointerMove","expression":"onEntryPointerMove(entry, event)"},{"event":"onPointerUp","expression":"onEntryPointerUp(entry, event)"},{"event":"onPointerCancel","expression":"onEntryPointerCancel(entry, event)"}]
 - **Stores:** —
-- **Logic files:** `src/lib/tashjeer/color-system.ts`, `src/lib/tashjeer/classic-tashjeer.ts`, `src/lib/tashjeer/engine-settings.ts`, `src/lib/quran-logic/characters.ts`, `src/lib/utils/arabic-numbers.ts`
-- **Tests (regression boundary):** `tests/selection-store.test.ts`, `tests/editor-manual-actions.test.ts`, `tests/editor-bulk-actions.test.ts`, `tests/editor-multi-difference.test.ts`, `tests/package05-multi-difference.test.ts`, `tests/package06-wizard.test.ts`, `tests/package07-acceptance.test.ts`, `tests/e2e/editor-ph3.spec.ts`, `tests/ui-source-coverage.test.ts`
-- **Shortcuts:** —
+- **Logic files:** `src/lib/tashjeer/color-system.ts`, `src/lib/tashjeer/classic-tashjeer.ts`, `src/lib/tashjeer/engine-settings.ts`, `src/lib/quran-logic/characters.ts`, `src/lib/utils/arabic-numbers.ts`, `src/lib/tashjeer/clipboard.ts`, `src/lib/tashjeer/manual-links.ts`
+- **Tests (regression boundary):** `tests/selection-store.test.ts`, `tests/editor-manual-actions.test.ts`, `tests/editor-bulk-actions.test.ts`, `tests/editor-multi-difference.test.ts`, `tests/package05-multi-difference.test.ts`, `tests/package06-wizard.test.ts`, `tests/package07-acceptance.test.ts`, `tests/e2e/editor-ph3.spec.ts`, `tests/ui-source-coverage.test.ts`, `tests/entry-transfer.test.ts`
+- **Shortcuts:** `Ctrl+سحب`, `Ctrl+Shift+سحب`
 - **Identity mode:** template
 - **Status:** `active`
 - **Dependencies:** —
