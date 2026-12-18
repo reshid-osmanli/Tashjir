@@ -6535,19 +6535,19 @@
 - **Route:** `/admin`
 - **Component:** `TransmissionManager`
 - **Source:** `src/app/(dashboard)/admin/page.tsx`
-- **Purpose:** قائمة الأئمة والرواة والطرق القابلة للترتيب.
-- **Behavior:** تعرض التسلسل وتدعم السحب وإجراءات التحرير/الحذف.
+- **Purpose:** قائمة هرمية لإدارة ترتيب الأئمة والرواة والطرق، مع السحب والإفلات وأسهم النقل خطوة بخطوة.
+- **Behavior:** تتيح إعادة ترتيب الإمام بين الأئمة، والراوي داخل إمامه، والطريق داخل راويه، وتحفظ الرتب المتصلة ليستعملها المحرك.
 - **Constraints:** النقل داخل مجموعة peer فقط؛ لا تغير IDs للقراء أو الرواة أو الطرق.
 - **Actions:** []
 - **Stores:** `src/lib/transmissions/catalog.ts`
-- **Logic files:** `src/lib/tashjeer/engine-settings.ts`
-- **Tests (regression boundary):** `tests/catalog-order.test.ts`, `tests/ui-source-coverage.test.ts`
+- **Logic files:** `src/lib/tashjeer/engine-settings.ts`, `src/lib/tashjeer/reader-symbols.ts`
+- **Tests (regression boundary):** `tests/catalog-order.test.ts`, `tests/ui-source-coverage.test.ts`, `tests/reader-symbols.test.ts`
 - **Shortcuts:** —
 - **Identity mode:** static
 - **Status:** `active`
 - **Dependencies:** `A262`, `A263`, `A327`
-- **Related UI IDs:** `A260`
-- **Code references (not UI IDs):** `movePeer`, `replacePeers`, `dropOn`
+- **Related UI IDs:** `A260`, `A262`, `A263`, `A2219`, `A2220`
+- **Code references (not UI IDs):** `catalogImamsInOrder`, `catalogNarratorsInOrder`, `catalogPathsForNarrator`, `movePeer`, `replacePeers`, `dropOn`, `moveByStep`
 
 </details>
 
@@ -6585,19 +6585,19 @@
 - **Route:** `/admin`
 - **Component:** `TransmissionManager`
 - **Source:** `src/app/(dashboard)/admin/page.tsx`
-- **Purpose:** سطح السحب لإعادة ترتيب الإمام أو الراوي أو الطريق.
-- **Behavior:** ينقل peer ضمن مجموعته ويعيد ترتيبه صراحة.
-- **Constraints:** لا يغير هوية السجل أو العلاقات الهرمية.
+- **Purpose:** مقبض السحب والإفلات لإعادة ترتيب الإمام أو الراوي أو الطريق، وترافقه أسهم تقديم وتأخير.
+- **Behavior:** يسمح بالسحب ضمن مجموعة الإقران نفسها، أو استعمال أسهم ↑ ↓ لنقل العنصر خطوة واحدة، مع إعادة ترقيم عناصر المجموعة.
+- **Constraints:** الترتيب داخل المجموعة فقط؛ الراوي لا ينتقل إلى إمام آخر والطريق لا ينتقل إلى راو آخر. الأسهم تتوقف عند حدود المجموعة.
 - **Actions:** []
 - **Stores:** `src/lib/transmissions/catalog.ts`
-- **Logic files:** `src/lib/tashjeer/engine-settings.ts`
-- **Tests (regression boundary):** `tests/catalog-order.test.ts`, `tests/ui-source-coverage.test.ts`
+- **Logic files:** `src/lib/transmissions/catalog.ts`, `src/lib/tashjeer/reader-symbols.ts`
+- **Tests (regression boundary):** `tests/catalog-order.test.ts`, `tests/reader-symbols.test.ts`, `tests/ui-source-coverage.test.ts`
 - **Shortcuts:** —
 - **Identity mode:** template
 - **Status:** `active`
-- **Dependencies:** —
-- **Related UI IDs:** `A261`
-- **Code references (not UI IDs):** `dragProps`, `dropOn`, `movePeer`
+- **Dependencies:** `A261`, `A2219`, `A2220`
+- **Related UI IDs:** `A261`, `A2219`, `A2220`
+- **Code references (not UI IDs):** `dragProps`, `dropOn`, `moveByStep`, `movePeer`, `replacePeers`
 
 </details>
 
