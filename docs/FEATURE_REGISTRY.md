@@ -204,7 +204,7 @@ Feature definitions live in `src/ui/feature-registry.ts`. This document is gener
 - **Main files:** `src/app/(dashboard)/admin/page.tsx`, `src/lib/transmissions/catalog.ts`
 - **Main components:** `AdminPage`, `TransmissionManager`, `TransmissionEditor`
 - **Stores/persistence owners:** `src/lib/transmissions/catalog.ts`
-- **Engine/data dependencies:** `src/lib/tashjeer/engine-settings.ts`
+- **Engine/data dependencies:** `src/lib/tashjeer/engine-settings.ts`, `src/lib/tashjeer/reader-symbols.ts`
 - **Regression tests:** `tests/catalog-order.test.ts`, `tests/reader-symbols.test.ts`
 
 ### Change impact map
