@@ -28,6 +28,44 @@ describe('رمز الإمام', () => {
     ].map((id) => getImamSymbol(id))).toEqual(['أ', 'د', 'ح', 'ك', 'ن', 'ف', 'ر', 'ث', 'ظ', '']);
   });
 
+
+  it('يرقّي الرموز الافتراضية القديمة المحفوظة ويحفظ الرمز الذي خصصه المشرف', () => {
+    const base = createDefaultTransmissionCatalog();
+    const oldImams: Record<string, string> = {
+      'imam-nafi': 'أ', 'imam-ibn-kathir': 'ت', 'imam-abu-amr': 'ث',
+      'imam-ibn-amir': 'خ', 'imam-asim': 'ذ', 'imam-hamzah': 'ض',
+      'imam-al-kisai': 'ظ', 'imam-abu-jafar': 'غ', 'imam-yaqub': 'ش',
+      'imam-khalaf': 'خل',
+    };
+    const oldNarrators: Record<string, string> = {
+      'narrator-qalun': 'ب', 'narrator-warsh': 'ج', 'narrator-al-bazzi': 'د',
+      'narrator-qunbul': 'هـ', 'narrator-al-duri-abu-amr': 'و', 'narrator-al-susi': 'ز',
+      'narrator-hisham': 'ح', 'narrator-ibn-dhakwan': 'ط', 'narrator-hafs': '',
+      'narrator-shubah': 'ي', 'narrator-khalaf-hamzah': 'ك', 'narrator-khallad': 'ل',
+      'narrator-al-layth': 'م', 'narrator-al-duri-kisai': 'ن', 'narrator-ibn-wardan': 'س',
+      'narrator-ibn-jammaz': 'ع', 'narrator-ruways': 'ف', 'narrator-rawh': 'ص',
+      'narrator-idris': 'ق', 'narrator-ishaq': 'ر',
+    };
+    const catalog = normalizeTransmissionCatalog({
+      ...base,
+      imams: base.imams.map((imam) => ({
+        ...imam,
+        symbol: imam.id === 'imam-nafi' ? 'رمز خاص' : oldImams[imam.id],
+      })),
+      narrators: base.narrators.map((narrator) => ({
+        ...narrator,
+        symbol: oldNarrators[narrator.id],
+      })),
+    });
+
+    expect(catalog.imams.find((imam) => imam.id === 'imam-nafi')?.symbol).toBe('رمز خاص');
+    expect(catalog.imams.find((imam) => imam.id === 'imam-ibn-kathir')?.symbol).toBe('د');
+    expect(catalog.imams.find((imam) => imam.id === 'imam-khalaf')?.symbol).toBe('');
+    expect(catalog.narrators.find((item) => item.id === 'narrator-al-bazzi')?.symbol).toBe('ه');
+    expect(catalog.narrators.find((item) => item.id === 'narrator-hafs')?.symbol).toBe('ع');
+    expect(catalog.narrators.find((item) => item.id === 'narrator-idris')?.symbol).toBe('');
+  });
+
   it('يتقدّم رمز لوحة التحكم على البذرة', () => {
     const base = createDefaultTransmissionCatalog();
     const catalog = normalizeTransmissionCatalog({
