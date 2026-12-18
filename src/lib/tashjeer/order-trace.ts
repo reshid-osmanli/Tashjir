@@ -183,13 +183,25 @@ function lineName(line: ClassicLine): string {
 }
 
 function leadReader(line: ClassicLine, catalog?: TransmissionCatalog): { name: string; order: number } {
-  const id = [...line.narratorIds].sort(
+  const chip = line.readers[0];
+  const id = chip?.narratorIds[0] ?? [...line.narratorIds].sort(
     (first, second) => narratorTayyibahOrder(first, catalog) - narratorTayyibahOrder(second, catalog)
   )[0];
-  const chip = line.readers.find((item) => item.narratorIds.includes(id ?? ''));
+  let order = id ? narratorTayyibahOrder(id, catalog) : 999;
+
+  // إذا كان الرائد طريقا بعينه، يحاكي هذا الكسر ترتيب الطرق الذي يستعمله
+  // Combination Engine داخل الراوي نفسه، لا ترتيب الراوي المجرد فقط.
+  if (id && chip?.kind === 'PATH' && catalog) {
+    const paths = catalog.paths
+      .filter((path) => path.narratorId === id)
+      .sort((first, second) => first.order - second.order);
+    const index = paths.findIndex((path) => path.id === chip.id);
+    order += (index < 0 ? 0.5 : (index + 1) / (paths.length + 1)) * 0.9;
+  }
+
   return {
     name: chip?.name ?? line.primaryNarratorName ?? line.label,
-    order: id ? narratorTayyibahOrder(id, catalog) : 999,
+    order: Number(order.toFixed(2)),
   };
 }
 
