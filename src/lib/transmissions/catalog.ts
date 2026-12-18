@@ -15,7 +15,55 @@ import {
 } from '@/data/qiraat-data/qiraat';
 import { DEFAULT_IMAM_SYMBOLS, DEFAULT_NARRATOR_SYMBOLS } from '@/data/qiraat-data/symbols';
 
-export const TRANSMISSION_CATALOG_VERSION = 1;
+const LEGACY_IMAM_SYMBOLS: Record<string, string> = {
+  'imam-nafi': 'أ',
+  'imam-ibn-kathir': 'ت',
+  'imam-abu-amr': 'ث',
+  'imam-ibn-amir': 'خ',
+  'imam-asim': 'ذ',
+  'imam-hamzah': 'ض',
+  'imam-al-kisai': 'ظ',
+  'imam-abu-jafar': 'غ',
+  'imam-yaqub': 'ش',
+  'imam-khalaf': 'خل',
+};
+
+const LEGACY_NARRATOR_SYMBOLS: Record<string, string> = {
+  'narrator-qalun': 'ب',
+  'narrator-warsh': 'ج',
+  'narrator-al-bazzi': 'د',
+  'narrator-qunbul': 'هـ',
+  'narrator-al-duri-abu-amr': 'و',
+  'narrator-al-susi': 'ز',
+  'narrator-hisham': 'ح',
+  'narrator-ibn-dhakwan': 'ط',
+  'narrator-hafs': '',
+  'narrator-shubah': 'ي',
+  'narrator-khalaf-hamzah': 'ك',
+  'narrator-khallad': 'ل',
+  'narrator-al-layth': 'م',
+  'narrator-al-duri-kisai': 'ن',
+  'narrator-ibn-wardan': 'س',
+  'narrator-ibn-jammaz': 'ع',
+  'narrator-ruways': 'ف',
+  'narrator-rawh': 'ص',
+  'narrator-idris': 'ق',
+  'narrator-ishaq': 'ر',
+};
+
+function migrateSymbol(
+  current: string | null | undefined,
+  legacyDefault: string | undefined,
+  nextDefault: string | undefined,
+  migrationNeeded: boolean
+): string {
+  const fallback = nextDefault ?? '';
+  if (current === undefined || current === null) return fallback;
+  if (migrationNeeded && legacyDefault !== undefined && current === legacyDefault) return fallback;
+  return current;
+}
+
+export const TRANSMISSION_CATALOG_VERSION = 2;
 export const TRANSMISSION_CATALOG_STORAGE_KEY = 'tashjeer:transmissions:v1';
 export const TRANSMISSION_CATALOG_EVENT = 'tashjeer:transmissions-change';
 
@@ -54,6 +102,8 @@ export function normalizeTransmissionCatalog(
   value: Partial<TransmissionCatalog> | null | undefined
 ): TransmissionCatalog {
   const fallback = createSeedWithoutNormalization();
+  // تُصحَّح رموز البذرة القديمة فقط. أي رمز مخصص غيّره المشرف يبقى محفوظًا.
+  const migrationNeeded = (value?.schemaVersion ?? 1) < TRANSMISSION_CATALOG_VERSION;
   const rawImams = Array.isArray(value?.imams) ? value!.imams : fallback.imams;
   const rawNarrators = Array.isArray(value?.narrators) ? value!.narrators : fallback.narrators;
   const rawPaths = Array.isArray(value?.paths) ? value!.paths : fallback.paths;
@@ -64,8 +114,13 @@ export function normalizeTransmissionCatalog(
       ...imam,
       order: positiveInteger(imam.order, index + 1),
       slug: imam.slug || slugFromId(imam.id),
-      // رمز الإمام: ما حفظه المشرف، وإلا بذرة المشروع، وإلا فراغ يظهر بالاسم.
-      symbol: imam.symbol ?? DEFAULT_IMAM_SYMBOLS[imam.id] ?? '',
+      // تُستبدل الرموز القديمة الافتراضية بالجديدة فقط؛ الرموز التي خصصها المشرف لا تُمس.
+      symbol: migrateSymbol(
+        imam.symbol,
+        LEGACY_IMAM_SYMBOLS[imam.id],
+        DEFAULT_IMAM_SYMBOLS[imam.id],
+        migrationNeeded
+      ),
     }))
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ar'));
 
@@ -76,7 +131,12 @@ export function normalizeTransmissionCatalog(
       order: positiveInteger(narrator.order, index + 1),
       legacyOrderInTayyibah: positiveInteger(narrator.legacyOrderInTayyibah, index + 1),
       slug: narrator.slug || slugFromId(narrator.id),
-      symbol: narrator.symbol ?? DEFAULT_NARRATOR_SYMBOLS[narrator.id] ?? '',
+      symbol: migrateSymbol(
+        narrator.symbol,
+        LEGACY_NARRATOR_SYMBOLS[narrator.id],
+        DEFAULT_NARRATOR_SYMBOLS[narrator.id],
+        migrationNeeded
+      ),
     }))
     .sort(
       (a, b) =>
@@ -115,7 +175,16 @@ export function readTransmissionCatalog(): TransmissionCatalog {
   try {
     const raw = window.localStorage.getItem(TRANSMISSION_CATALOG_STORAGE_KEY);
     if (!raw) return createDefaultTransmissionCatalog();
-    return normalizeTransmissionCatalog(JSON.parse(raw) as Partial<TransmissionCatalog>);
+    const stored = JSON.parse(raw) as Partial<TransmissionCatalog>;
+    const normalized = normalizeTransmissionCatalog(stored);
+    if ((stored.schemaVersion ?? 1) < TRANSMISSION_CATALOG_VERSION) {
+      try {
+        window.localStorage.setItem(TRANSMISSION_CATALOG_STORAGE_KEY, JSON.stringify(normalized));
+      } catch {
+        // فشل حفظ الترحيل لا يمنع الاستمرار بالرموز الصحيحة في الذاكرة.
+      }
+    }
+    return normalized;
   } catch {
     return createDefaultTransmissionCatalog();
   }

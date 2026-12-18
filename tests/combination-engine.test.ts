@@ -228,6 +228,20 @@ describe('ضرب أوجه الموضع الواحد', () => {
     expect(warsh.map((combination) => combination.rankInLead)).toEqual([0, 1, 2, 3]);
   });
 
+  it('يحفظ اختيارات كل مجموعة ليُشرح سبب تقديم تركيب على الذي يليه', () => {
+    const { lines } = build([tahqiq, madd]);
+    const first = lines[0].orderTrace;
+    const second = lines[1].orderTrace;
+
+    expect(first?.mode).toBe('COMBINED');
+    expect(first?.choiceSlots).toHaveLength(2);
+    expect(first?.choiceSlots.map((slot) => slot.selectedOptionIndex)).toEqual([0, 0]);
+    expect(second?.choiceSlots.map((slot) => slot.selectedOptionIndex)).toEqual([0, 1]);
+    expect(first?.choiceSlots[1]?.options).toHaveLength(2);
+    expect(first?.finalIndex).toBe(0);
+    expect(second?.finalIndex).toBe(1);
+  });
+
   it('يعلّم أول تركيب للراوي بأنه المقدَّم', () => {
     const { lines } = build([tahqiq, madd]);
     expect(lines[0].isPreferred).toBe(true);

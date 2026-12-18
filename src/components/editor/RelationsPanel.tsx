@@ -592,6 +592,7 @@ const KIND_LABELS: Record<TashjeerLinkKind, string> = {
   SEGMENT_TO_LINE: 'جزء → سطر',
   SEGMENT_TO_RULE: 'جزء → قاعدة',
   DIFFERENCE_TO_LINE: 'اختلاف → سطر',
+  ENTRY_TO_LINE: 'حكم منفرد → سطر',
   DIFFERENCE_TO_DIFFERENCE: 'اختلاف ↔ اختلاف',
 };
 

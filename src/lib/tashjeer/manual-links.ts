@@ -121,6 +121,15 @@ export function applyManualLinks(
       continue;
     }
 
+    if (link.kind === 'ENTRY_TO_LINE') {
+      const result = moveEntryIntoLine(current, link);
+      if (result) {
+        current = result;
+        appliedMergeIds.push(link.id);
+      }
+      continue;
+    }
+
     if (link.kind === 'DIFFERENCE_TO_LINE') {
       const result = moveDifferenceIntoLine(current, link);
       if (result) {
@@ -150,6 +159,9 @@ export function applyManualLinks(
       target.startPosition = Math.min(target.startPosition, segment.startPosition);
       target.endPosition = Math.max(target.endPosition, segment.endPosition);
       target.linkIds = [...(target.linkIds ?? []), link.id];
+      if (target.orderTrace) {
+        target.orderTrace = { ...target.orderTrace, adjustedByEditor: true };
+      }
       appliedMergeIds.push(link.id);
     }
   }
@@ -227,6 +239,7 @@ export function mergeTwoLines(from: ClassicLine, to: ClassicLine): ClassicLine {
   return {
     ...from,
     entries,
+    ...(from.orderTrace ? { orderTrace: { ...from.orderTrace, adjustedByEditor: true } } : {}),
     readers,
     narratorIds,
     symbols: readers.map((chip) => chip.symbol).filter(Boolean),
@@ -270,6 +283,9 @@ export function rebuildLineFromEntries(
     ...line,
     entries,
     marks,
+    ...(linkId && line.orderTrace ? {
+      orderTrace: { ...line.orderTrace, adjustedByEditor: true },
+    } : {}),
     startPosition: Math.min(...entries.map((entry) => entry.startPosition)),
     endPosition: Math.max(...entries.map((entry) => entry.endPosition)),
     ruleLabel: join(entries.map((entry) => entry.ruleLabel), ' + '),
@@ -303,7 +319,11 @@ export function moveDifferenceIntoLine(
       survivors.push(line);
       continue;
     }
-    const own = line.entries.filter((entry) => entry.variantId === link.from.id);
+    const own = line.entries.filter((entry) =>
+      link.from.type === 'FACE'
+        ? `${entry.variantId}::${entry.alternativeId}` === link.from.id
+        : entry.variantId === link.from.id
+    );
     if (own.length === 0) {
       survivors.push(line);
       continue;
@@ -318,7 +338,11 @@ export function moveDifferenceIntoLine(
       seen.add(key);
       moved.push(entry);
     }
-    const remaining = line.entries.filter((entry) => entry.variantId !== link.from.id);
+    const remaining = line.entries.filter((entry) =>
+      link.from.type === 'FACE'
+        ? `${entry.variantId}::${entry.alternativeId}` !== link.from.id
+        : entry.variantId !== link.from.id
+    );
     // بلا بقايا يُسقط السطر الصوري كله؛ اختلافه الوحيد انتقل بلا نسخ.
     if (remaining.length === 0) continue;
     survivors.push(rebuildLineFromEntries(line, remaining));
@@ -330,6 +354,69 @@ export function moveDifferenceIntoLine(
   survivors[targetIndex] = moved.length
     ? rebuildLineFromEntries(target, [...target.entries, ...moved], link.id)
     : { ...target, linkIds: [...(target.linkIds ?? []), link.id] };
+  return survivors;
+}
+
+/** نقل/نسخ حكم مرئي واحد فقط من سطر بعينه إلى سطر المرساة. */
+function moveEntryIntoLine(lines: ClassicLine[], link: TashjeerLink): ClassicLine[] | null {
+  const faceKey = link.entryFaceKey;
+  if (!faceKey) return null;
+
+  const [variantId, alternativeId] = splitFaceKey(faceKey);
+  if (!variantId || !alternativeId) return null;
+
+  // RULE يعني نسخة حكم جديدة أنشأها أمر النسخ؛ تظهر مؤقتا في ناتج المحرك
+  // وربما في أكثر من تركيب. ننزع نسخها المولدة كلها ونثبت واحدة في الهدف.
+  // LINE يعني عملية نقل؛ ننزع الحكم من السطر المرئي الذي ضغطه المستخدم فقط.
+  const copyMode = link.from.type === 'RULE';
+  const sourceLineId = link.from.type === 'LINE' ? link.from.id : undefined;
+  // الوجه الواحد قد يظهر على أكثر من تركيب؛ entryTargetLineId يحفظ السطر
+  // الذي قصده المستخدم، فلا يذهب الحكم إلى أول سطر يصادف الوجه نفسه.
+  const target =
+    (link.entryTargetLineId
+      ? lines.find((line) => line.id === link.entryTargetLineId && lineMatchesEndpoint(line, link.to))
+      : undefined) ?? linesForEndpoint(lines, link.to)[0];
+  if (!target || (!copyMode && target.id === sourceLineId)) return null;
+  const sourceLines = lines.filter((line) =>
+    (!sourceLineId || line.id === sourceLineId) &&
+    line.entries.some((entry) => entry.variantId === variantId && entry.alternativeId === alternativeId)
+  );
+  const sourceEntry = sourceLines
+    .flatMap((line) => line.entries)
+    .find((entry) => entry.variantId === variantId && entry.alternativeId === alternativeId);
+  if (!sourceEntry) return null;
+
+  const targetAlreadyHasEntry = target.entries.some(
+    (entry) => entry.variantId === variantId && entry.alternativeId === alternativeId
+  );
+  const removeFrom = new Set(sourceLines.filter((line) =>
+    copyMode ? line !== target : line.id === sourceLineId && line !== target
+  ));
+  const survivors: ClassicLine[] = [];
+
+  for (const line of lines) {
+    if (!removeFrom.has(line)) {
+      survivors.push(line);
+      continue;
+    }
+    const remaining = line.entries.filter(
+      (entry) => !(entry.variantId === variantId && entry.alternativeId === alternativeId)
+    );
+    // لا نُسقط السطر إلا إذا كان الحكم المنقول هو محتواه الوحيد.
+    if (remaining.length === 0) continue;
+    survivors.push(rebuildLineFromEntries(line, remaining, link.id));
+  }
+
+  const targetIndex = survivors.findIndex((line) => line.id === target.id);
+  if (targetIndex < 0) return null;
+  const targetAfterRemoval = survivors[targetIndex]!;
+  survivors[targetIndex] = targetAlreadyHasEntry
+    ? { ...targetAfterRemoval, linkIds: [...(targetAfterRemoval.linkIds ?? []), link.id] }
+    : rebuildLineFromEntries(
+        targetAfterRemoval,
+        [...targetAfterRemoval.entries, sourceEntry],
+        link.id
+      );
   return survivors;
 }
 

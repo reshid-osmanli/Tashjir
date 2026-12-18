@@ -7,7 +7,11 @@ export function deletionImpact(document: TashjeerDocument, selection: MultiSelec
   const faces = selection.kind === 'FACE' ? document.variants.find((item) => item.id === selection.ownerId)?.alternatives.filter((face) => ids.has(face.id)) ?? [] : [];
   const endpoints = new Set(differences.flatMap((item) => [item.id, ...item.alternatives.map((face) => `${item.id}::${face.id}`)]));
   for (const face of faces) endpoints.add(`${selection.ownerId}::${face.id}`);
-  const links = (document.links ?? []).filter((link) => endpoints.has(link.from.id) || endpoints.has(link.to.id));
+  const links = (document.links ?? []).filter((link) =>
+    endpoints.has(link.from.id) ||
+    endpoints.has(link.to.id) ||
+    (link.entryFaceKey !== undefined && endpoints.has(link.entryFaceKey))
+  );
   return { differences, faces, links, count: differences.length + faces.length };
 }
 

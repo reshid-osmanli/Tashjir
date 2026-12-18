@@ -115,6 +115,56 @@ describe('تطبيق الروابط اليدوية', () => {
     expect(merged?.mergedFrom).toContain(second.id);
   });
 
+  it('ينقل حكما واحدا من سطر مركب ويُبقي بقية أحكام المصدر كما هي', () => {
+    const { classic, layout } = buildTashjeer();
+    const source = classic.lines.find((line) => line.entries.length > 0);
+    expect(source).toBeDefined();
+    const sourceEntry = source!.entries[0]!;
+    const sourceKey = sourceEntry.variantId + '::' + sourceEntry.alternativeId;
+    const target = classic.lines.find((line) =>
+      line.id !== source!.id &&
+      line.entries.length > 0 &&
+      !line.entries.some((entry) =>
+        entry.variantId + '::' + entry.alternativeId === sourceKey
+      )
+    );
+    expect(target).toBeDefined();
+
+    const targetEntry = target!.entries[0]!;
+    // كوّن سطرا مركبا اختباريا من حكم المصدر وحكم السطر الهدف، كما يحدث
+    // عند اجتماع حكمين لقراءة واحدة؛ الاختبار لا يعتمد على بيانات البذرة.
+    const sourceBefore = {
+      ...source!,
+      entries: [...source!.entries, structuredClone(targetEntry)],
+    };
+    const syntheticLines = classic.lines.map((line) =>
+      line.id === source!.id ? sourceBefore : line
+    );
+    const targetFaceKey = targetEntry.variantId + '::' + targetEntry.alternativeId;
+    const link = makeLink({
+      kind: 'ENTRY_TO_LINE',
+      from: { type: 'LINE', id: source!.id },
+      to: { type: 'FACE', id: targetFaceKey },
+      entryFaceKey: sourceKey,
+      entryTargetLineId: target!.id,
+    });
+
+    const result = applyManualLinks(syntheticLines, layout, [link], []);
+    expect(result.appliedMergeIds).toContain(link.id);
+
+    const sourceAfter = result.lines.find((line) => line.id === source!.id);
+    const targetAfter = result.lines.find((line) => line.id === target!.id);
+    expect(sourceAfter).toBeDefined();
+    expect(sourceAfter!.entries.map((entry) => entry.variantId + '::' + entry.alternativeId)).toEqual(
+      sourceBefore.entries
+        .filter((entry) => entry.variantId + '::' + entry.alternativeId !== sourceKey)
+        .map((entry) => entry.variantId + '::' + entry.alternativeId)
+    );
+    expect(targetAfter?.entries.some((entry) =>
+      entry.variantId + '::' + entry.alternativeId === sourceKey
+    )).toBe(true);
+  });
+
   it('يربط جزءا من الآية بسطر آخر دون إنشاء سطر جديد (Line→Segment→Line)', () => {
     const { classic, layout } = buildTashjeer();
     const target = classic.lines[0];

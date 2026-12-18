@@ -48,6 +48,17 @@ export interface CombinationPick {
 }
 
 /** تركيب قراءة كامل لآية: ما يُرسم في سطر واحد. */
+export interface CombinationChoiceSlot {
+  /** موضع مجموعة الاختيار في حاصل ضرب الأوجه (الأسبق أولوية). */
+  bucketIndex: number;
+  /** معرّف الاختلاف أو مجموعة التنافي التي تنتمي إليها الخيارات. */
+  bucketKey: string;
+  /** فهرس الخيار المختار داخل هذه المجموعة بعد ترتيب المحرك. */
+  selectedOptionIndex: number;
+  /** جميع الخيارات المتاحة لهذه الوحدة، بترتيب المحرك الفعلي. */
+  options: CombinationPick[];
+}
+
 export interface ReadingCombination {
   /** بصمة التركيب: معرّفات الأوجه بترتيب المرور. */
   id: string;
@@ -63,6 +74,8 @@ export interface ReadingCombination {
   leadOrder: number;
   /** ترتيب هذا التركيب بين تراكيب رائده (٠ = الوجه المقدَّم). */
   rankInLead: number;
+  /** الخيارات التي حسمت رتبة التركيب؛ محفوظة لتفسير مقارنة سطرين لاحقًا. */
+  choiceSlots: CombinationChoiceSlot[];
 }
 
 export interface CombinationOptions {
@@ -116,6 +129,7 @@ export function buildReadingCombinations(
     picks: CombinationPick[];
     units: ReadingUnit[];
     ranks: Map<string, number>;
+    choiceSlotsByUnit: Map<string, CombinationChoiceSlot[]>;
   }
 
   const drafts = new Map<string, Draft>();
@@ -172,15 +186,25 @@ export function buildReadingCombinations(
 
     if (choices.length === 0) continue;
 
-    const combos = enumerateCombinations(choices, maxPerUnit);
+    const combos = enumerateCombinationDrafts(choices, maxPerUnit);
 
-    combos.forEach((combo, rank) => {
-      const picks = combo;
+    combos.forEach(({ picks, choiceIndices }, rank) => {
       const id = picks.map((pick) => `${pick.variant.id}:${pick.alternative.id}`).join('|');
+      const key = unitKey(unit);
+      const choiceSlots = choices.map((options, bucketIndex) => ({
+        bucketIndex,
+        bucketKey: bucketOrder[bucketIndex] ?? '',
+        selectedOptionIndex: choiceIndices[bucketIndex] ?? 0,
+        options,
+      }));
 
-      const draft = drafts.get(id) ?? { picks, units: [], ranks: new Map<string, number>() };
+      const draft = drafts.get(id) ?? {
+        picks, units: [], ranks: new Map<string, number>(),
+        choiceSlotsByUnit: new Map<string, CombinationChoiceSlot[]>(),
+      };
       draft.units.push(unit);
-      draft.ranks.set(unitKey(unit), rank);
+      draft.ranks.set(key, rank);
+      draft.choiceSlotsByUnit.set(key, choiceSlots);
       drafts.set(id, draft);
     });
   }
@@ -199,6 +223,7 @@ export function buildReadingCombinations(
       leadUnit,
       leadOrder: unitOrder(leadUnit, catalog),
       rankInLead: draft.ranks.get(unitKey(leadUnit)) ?? 0,
+      choiceSlots: draft.choiceSlotsByUnit.get(unitKey(leadUnit)) ?? [],
     };
   });
 
@@ -310,16 +335,34 @@ function compareAlternativesForUnit(
  * أول ما يمر به القارئ ثم تُستوفى فروعه.
  */
 export function enumerateCombinations<T>(choices: T[][], maxCount: number): T[][] {
-  if (choices.length === 0) return [];
+  return enumerateCombinationDrafts(choices, maxCount).map((item) => item.picks);
+}
 
-  let result: T[][] = [[]];
+/**
+ * حاصل ضرب الخيارات مع الاحتفاظ بفهرس الخيار داخل كل مجموعة.
+ *
+ * هذه البيانات لا تغيّر ترتيب التوليد ولا سقف التراكيب؛ إنها تحفظ فقط
+ * «أي اختيار من أي مجموعة» حتى يستطيع المحقق تفسير سبب سبق تركيب لآخر.
+ */
+function enumerateCombinationDrafts<T>(
+  choices: T[][],
+  maxCount: number
+): Array<{ picks: T[]; choiceIndices: number[] }> {
+  if (choices.length === 0 || maxCount <= 0) return [];
+
+  let result: Array<{ picks: T[]; choiceIndices: number[] }> = [
+    { picks: [], choiceIndices: [] },
+  ];
 
   for (const options of choices) {
-    const next: T[][] = [];
+    const next: Array<{ picks: T[]; choiceIndices: number[] }> = [];
     for (const prefix of result) {
-      for (const option of options) {
+      for (let optionIndex = 0; optionIndex < options.length; optionIndex += 1) {
         if (next.length >= maxCount) break;
-        next.push([...prefix, option]);
+        next.push({
+          picks: [...prefix.picks, options[optionIndex]!],
+          choiceIndices: [...prefix.choiceIndices, optionIndex],
+        });
       }
       if (next.length >= maxCount) break;
     }

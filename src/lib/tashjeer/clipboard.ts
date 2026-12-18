@@ -195,7 +195,21 @@ export function pasteClipboard(document: TashjeerDocument, clipboard: NonNullabl
   for (const relation of clipboard.links ?? []) {
     const from = mapping.get(relation.from.id); const to = mapping.get(relation.to.id);
     if (!from && !to) continue;
-    if (from && to) links.push({ ...structuredClone(relation), id: createEntityId('link'), ayahKey: document.ayahKey, from: { ...relation.from, id: from }, to: { ...relation.to, id: to }, createdAt: now, updatedAt: now, origin: 'EDITOR' });
+    if (from && to) {
+      links.push({
+        ...structuredClone(relation),
+        id: createEntityId('link'),
+        ayahKey: document.ayahKey,
+        from: { ...relation.from, id: from },
+        to: { ...relation.to, id: to },
+        ...(relation.entryFaceKey
+          ? { entryFaceKey: mapping.get(relation.entryFaceKey) ?? relation.entryFaceKey }
+          : {}),
+        createdAt: now,
+        updatedAt: now,
+        origin: 'EDITOR',
+      });
+    }
     else suspended.push({ id: createEntityId('dangling'), original: structuredClone(relation), mappedFrom: from, mappedTo: to, reason: 'طرف العلاقة خارج مجموعة النسخ؛ معلّقة للمراجعة ولم تُطبّق.', at: now });
   }
   // روابط الرسوّ البنائية تُضاف بعد حساب التعليق حتى لا تُعلَّق هي نفسها:
