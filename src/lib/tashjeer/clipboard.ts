@@ -19,6 +19,147 @@ export type ClipboardPayload =
 export type EditorClipboard = (ClipboardPayload & { mode?: 'COPY' | 'CUT'; sourceAyahKey?: number; links?: TashjeerLink[] }) | null;
 export interface SuspendedLink { id: string; original: TashjeerLink; mappedFrom?: string; mappedTo?: string; reason: string; at: string }
 
+export type EntryTransferMode = 'COPY' | 'MOVE';
+
+export interface EntryTransferResult {
+  document: TashjeerDocument;
+  differenceId?: string;
+  alternativeId?: string;
+  error?: string;
+}
+
+/**
+ * ينقل أو ينسخ أداة واحدة من A1450، لا السطر المركّب كله.
+ *
+ * تُنشأ حاوية اختلاف مستقلة لا تحتوي إلا الوجه المختار، ثم تُرسى على
+ * الوجه الهدف برابط DIFFERENCE_TO_LINE الموجود. في النقل يبقى معرّف الوجه
+ * نفسه وتُنقل مراجع علاقاته إليه؛ وفي النسخ تُنشأ هوية مستقلة بـ copiedFrom.
+ */
+export function transferEntryToLine(
+  document: TashjeerDocument,
+  availableVariants: Variant[],
+  sourceVariantId: string,
+  sourceAlternativeId: string,
+  targetFaceKey: string,
+  mode: EntryTransferMode
+): EntryTransferResult {
+  const reject = (error: string): EntryTransferResult => ({ document, error });
+  const source = availableVariants.find((item) => item.id === sourceVariantId);
+  const alternative = source?.alternatives.find((item) => item.id === sourceAlternativeId);
+  if (!source || !alternative || alternative.isBase) return reject('الأداة المصدر لم تعد موجودة أو أنها وجه الأساس.');
+  const separator = targetFaceKey.indexOf('::');
+  if (separator <= 0) return reject('لم يتم إسقاط الأداة على وجه هدف صالح.');
+  const targetVariantId = targetFaceKey.slice(0, separator);
+  const targetAlternativeId = targetFaceKey.slice(separator + 2);
+  const target = availableVariants.find((item) => item.id === targetVariantId);
+  if (!target?.alternatives.some((item) => item.id === targetAlternativeId && !item.isBase)) {
+    return reject('الوجه الهدف لم يعد موجودا؛ لم يتغير شيء.');
+  }
+  if (targetVariantId === sourceVariantId) {
+    return reject('اختر سطرا آخر؛ لا يمكن إلحاق الأداة بوجه من الاختلاف نفسه.');
+  }
+  if (mode === 'MOVE' && source.isGlobalDerived) {
+    return reject('نقل أداة مشتقة من قاعدة عامة غير متاح مباشرة؛ انسخها أولا حتى لا تتغير القاعدة الأم.');
+  }
+
+  const storedSource = document.variants.find((item) => item.id === sourceVariantId);
+  if (mode === 'MOVE' && !storedSource) {
+    return reject('الأداة مشتقة وليست محفوظة داخل هذا المستند؛ استخدم النسخ.');
+  }
+  if (mode === 'MOVE' && !storedSource?.alternatives.some((item) => item.id === sourceAlternativeId)) {
+    return reject('تغيّر مصدر الأداة بعد بدء السحب؛ أعد المحاولة.');
+  }
+
+  const now = new Date().toISOString();
+  const nextDifferenceId = createEntityId('copy');
+  const nextAlternativeId = mode === 'COPY' ? createEntityId('copy') : alternative.id;
+  const nextAlternative: VariantAlternative = mode === 'COPY'
+    ? {
+        ...structuredClone(alternative),
+        id: nextAlternativeId,
+        copiedFrom: alternative.id,
+        source: 'editor',
+        createdAt: now,
+        updatedAt: now,
+      }
+    : {
+        ...structuredClone(alternative),
+        source: 'editor',
+        updatedAt: now,
+      };
+
+  const nextDifference: Variant = {
+    ...structuredClone(source),
+    id: nextDifferenceId,
+    copiedFrom: source.id,
+    title: `${source.title} — ${mode === 'COPY' ? 'نسخة جزئية' : 'أداة منقولة'}`,
+    alternatives: [nextAlternative],
+    alternativeOrder: [nextAlternativeId],
+    source: 'editor',
+    origin: 'EDITOR',
+    createdAt: now,
+    updatedAt: now,
+  };
+  delete nextDifference.engineSnapshot;
+  delete nextDifference.editorModifiedAt;
+  delete nextDifference.isGlobalDerived;
+  delete nextDifference.globalRuleId;
+  delete nextDifference.hasLocalOverride;
+  delete nextDifference.globalMatchedText;
+  delete nextDifference.globalMatch;
+
+  let variants = document.variants;
+  let links = document.links ?? [];
+  if (mode === 'MOVE' && storedSource) {
+    const remaining = storedSource.alternatives.filter((item) => item.id !== sourceAlternativeId);
+    const sourceRemains = remaining.length > 0;
+    variants = document.variants.flatMap((item) => {
+      if (item.id !== sourceVariantId) return [item];
+      return sourceRemains ? [{ ...item, alternatives: remaining, alternativeOrder: item.alternativeOrder?.filter((id) => id !== sourceAlternativeId), updatedAt: now }] : [];
+    });
+
+    const oldFaceKey = `${sourceVariantId}::${sourceAlternativeId}`;
+    const newFaceKey = `${nextDifferenceId}::${nextAlternativeId}`;
+    links = links.map((link) => {
+      const remap = (endpoint: TashjeerLink['from']): TashjeerLink['from'] => {
+        if (endpoint.type === 'FACE' && endpoint.id === oldFaceKey) {
+          return { ...endpoint, id: newFaceKey };
+        }
+        if (!sourceRemains && endpoint.type === 'RULE' && endpoint.id === sourceVariantId) {
+          return { ...endpoint, id: nextDifferenceId };
+        }
+        return endpoint;
+      };
+      return { ...link, from: remap(link.from), to: remap(link.to) };
+    });
+  }
+
+  const nowLink: TashjeerLink = {
+    id: createEntityId('link'),
+    ayahKey: document.ayahKey,
+    kind: 'DIFFERENCE_TO_LINE',
+    relation: 'MERGE',
+    from: { type: 'RULE', id: nextDifferenceId },
+    to: { type: 'FACE', id: targetFaceKey },
+    notes: mode === 'COPY'
+      ? 'نسخ أداة واحدة من السطر وإلحاق النسخة بالسطر الهدف'
+      : 'نقل أداة واحدة من السطر وإلحاقها بالسطر الهدف',
+    origin: 'EDITOR',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  return {
+    document: {
+      ...document,
+      variants: [...variants, nextDifference],
+      links: [...links, nowLink],
+    },
+    differenceId: nextDifferenceId,
+    alternativeId: nextAlternativeId,
+  };
+}
+
 export function clipboardCount(clipboard: NonNullable<EditorClipboard>): number {
   if (clipboard.kind === 'LINE') return clipboard.value.variants.length;
   return Array.isArray(clipboard.value) ? clipboard.value.length : 1;
