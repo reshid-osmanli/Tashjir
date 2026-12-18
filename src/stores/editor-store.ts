@@ -2978,6 +2978,7 @@ function linkTargetTypeOf(
   if (kind === 'FACE_TO_FACE') return 'FACE_LINK';
   if (kind === 'LINE_TO_LINE') return 'LINE_LINK';
   if (kind === 'DIFFERENCE_TO_DIFFERENCE') return 'DIFFERENCE_LINK';
+  if (kind === 'ENTRY_TO_LINE') return 'LINE_LINK';
   return 'SEGMENT';
 }
 
