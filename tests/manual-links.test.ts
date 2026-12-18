@@ -122,9 +122,10 @@ describe('تطبيق الروابط اليدوية', () => {
     const sourceEntry = source!.entries[0]!;
     const target = classic.lines.find((line) =>
       line.id !== source!.id &&
-      line.entries.some((entry) =>
-        entry.variantId !== sourceEntry.variantId || entry.alternativeId !== sourceEntry.alternativeId
-      )
+      !line.entries.some((entry) =>
+        entry.variantId === sourceEntry.variantId && entry.alternativeId === sourceEntry.alternativeId
+      ) &&
+      line.entries.length > 0
     );
     expect(target).toBeDefined();
 
