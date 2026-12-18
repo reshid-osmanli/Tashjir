@@ -493,23 +493,32 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     const alternative = source?.alternatives.find((item) => item.id === entry.alternativeId);
     if (!alternative) return null;
 
-    // يُقسم نطاق الوجه إلى القراء الظاهرين في هذا السطر وبقية قرائه؛ حتى لا
-    // يؤدي نقل مجموعة واحدة إلى حذف قراءة بقية الرواة أو الطرق.
-    if (alternative.scope.kind === 'PATHS') {
-      const explicitPathIds = line.readers
-        .filter((reader) => reader.kind === 'PATH')
-        .map((reader) => reader.id);
-      const fullNarratorIds = line.readers
-        .filter((reader) => reader.kind !== 'PATH')
-        .flatMap((reader) => reader.narratorIds);
-      const impliedPathIds = catalog.paths
-        .filter((path) => fullNarratorIds.includes(path.narratorId))
-        .map((path) => path.id);
-      const renderedPathIds = new Set([...explicitPathIds, ...impliedPathIds]);
-      const originalPathIds = alternative.scope.pathIds ?? [];
-      const pathIds = originalPathIds.filter((id) => renderedPathIds.has(id));
+    const pathChips = line.readers.filter((reader) => reader.kind === 'PATH');
+    const fullNarratorIds = line.readers
+      .filter((reader) => reader.kind !== 'PATH')
+      .flatMap((reader) => reader.narratorIds);
+
+    // عند وجود وحدات طرق في السطر، نمثل كل وحدات السطر بطرقها الفعلية:
+    // الطريق المنفرد كما هو، والراوي الكامل بكل طرقه المعتمدة.
+    if (alternative.scope.kind === 'PATHS' || pathChips.length > 0) {
+      const allowedNarratorIds = alternative.scope.kind === 'PATHS'
+        ? null
+        : new Set(resolveScope(alternative.scope, catalog));
+      const permittedPathIds = alternative.scope.kind === 'PATHS'
+        ? [...(alternative.scope.pathIds ?? [])]
+        : catalog.paths
+            .filter((path) => allowedNarratorIds?.has(path.narratorId))
+            .map((path) => path.id);
+      const displayedPathIds = [
+        ...pathChips.map((reader) => reader.id),
+        ...catalog.paths
+          .filter((path) => fullNarratorIds.includes(path.narratorId))
+          .map((path) => path.id),
+      ];
+      const permittedSet = new Set(permittedPathIds);
+      const pathIds = [...new Set(displayedPathIds)].filter((id) => permittedSet.has(id));
       if (pathIds.length === 0) return null;
-      const remainingPathIds = originalPathIds.filter((id) => !pathIds.includes(id));
+      const remainingPathIds = permittedPathIds.filter((id) => !pathIds.includes(id));
       return {
         sourceScope: { kind: 'PATHS' as const, pathIds },
         remainingSourceScope: remainingPathIds.length
