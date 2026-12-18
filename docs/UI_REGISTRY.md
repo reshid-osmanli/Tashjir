@@ -48451,8 +48451,6 @@
 
 </details>
 
-
-
 <details>
 <summary><strong>A2219 — Move Reader or Path Up Button</strong></summary>
 
