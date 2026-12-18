@@ -82,7 +82,9 @@ describe('نقل أو نسخ أداة واحدة من سطر', () => {
       'source-face-1',
       'target-difference::target-face',
       'COPY',
-      { kind: 'NARRATORS', narratorIds: ['narrator-qalun'] }
+      { kind: 'NARRATORS', narratorIds: ['narrator-qalun'] },
+      null,
+      'rendered-target-line'
     );
 
     expect(result.error).toBeUndefined();
@@ -104,6 +106,7 @@ describe('نقل أو نسخ أداة واحدة من سطر', () => {
     expect(link).toMatchObject({
       kind: 'DIFFERENCE_TO_LINE',
       relation: 'MERGE',
+      targetLineId: 'rendered-target-line',
       from: { type: 'RULE', id: result.differenceId },
       to: { type: 'FACE', id: 'target-difference::target-face' },
     });
