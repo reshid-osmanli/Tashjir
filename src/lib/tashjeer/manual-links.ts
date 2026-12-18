@@ -227,6 +227,7 @@ export function mergeTwoLines(from: ClassicLine, to: ClassicLine): ClassicLine {
   return {
     ...from,
     entries,
+    ...(from.orderTrace ? { orderTrace: { ...from.orderTrace, adjustedByEditor: true } } : {}),
     readers,
     narratorIds,
     symbols: readers.map((chip) => chip.symbol).filter(Boolean),
@@ -270,6 +271,9 @@ export function rebuildLineFromEntries(
     ...line,
     entries,
     marks,
+    ...(linkId && line.orderTrace ? {
+      orderTrace: { ...line.orderTrace, adjustedByEditor: true },
+    } : {}),
     startPosition: Math.min(...entries.map((entry) => entry.startPosition)),
     endPosition: Math.max(...entries.map((entry) => entry.endPosition)),
     ruleLabel: join(entries.map((entry) => entry.ruleLabel), ' + '),
@@ -303,7 +307,11 @@ export function moveDifferenceIntoLine(
       survivors.push(line);
       continue;
     }
-    const own = line.entries.filter((entry) => entry.variantId === link.from.id);
+    const own = line.entries.filter((entry) =>
+      link.from.type === 'FACE'
+        ? `${entry.variantId}::${entry.alternativeId}` === link.from.id
+        : entry.variantId === link.from.id
+    );
     if (own.length === 0) {
       survivors.push(line);
       continue;
@@ -318,7 +326,11 @@ export function moveDifferenceIntoLine(
       seen.add(key);
       moved.push(entry);
     }
-    const remaining = line.entries.filter((entry) => entry.variantId !== link.from.id);
+    const remaining = line.entries.filter((entry) =>
+      link.from.type === 'FACE'
+        ? `${entry.variantId}::${entry.alternativeId}` !== link.from.id
+        : entry.variantId !== link.from.id
+    );
     // بلا بقايا يُسقط السطر الصوري كله؛ اختلافه الوحيد انتقل بلا نسخ.
     if (remaining.length === 0) continue;
     survivors.push(rebuildLineFromEntries(line, remaining));
