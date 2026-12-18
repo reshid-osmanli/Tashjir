@@ -246,5 +246,9 @@ export function describeReaderChips(chips: ReaderChip[]): string {
 }
 
 function narratorOrder(narratorId: string, ctx: SymbolContext): number {
-  return ctx.narrators.find((narrator) => narrator.id === narratorId)?.legacyOrderInTayyibah ?? 999;
+  const narrator = ctx.narrators.find((item) => item.id === narratorId);
+  if (!narrator) return 99999;
+  // رتبة القارئ ثم رتبة الراوي المحفوظة في لوحة الإدارة؛ رتبة الطيبة تبقى مرجعا احتياطيا.
+  const imamOrder = ctx.imams.find((imam) => imam.id === narrator.imamId)?.order ?? 999;
+  return imamOrder * 100 + narrator.order;
 }
