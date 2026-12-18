@@ -6,7 +6,7 @@ This map is generated from `src/ui/feature-registry.ts`; exact interactive-eleme
 
 | Feature ID | Feature | Route/surface | Primary files |
 |---|---|---|---|
-| A001 | Editor | `/editor` | `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/EditorToolbar.tsx`, `src/components/editor/AyahNavigator.tsx`, `src/components/editor/TashjeerCanvas.tsx`, `src/components/editor/PropertiesPanel.tsx`, `src/components/editor/VariantsPanel.tsx` |
+| A001 | Editor | `/editor` | `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/EditorToolbar.tsx`, `src/components/editor/AyahNavigator.tsx`, `src/components/editor/TashjeerCanvas.tsx`, `src/components/editor/EngineOrderTraceDialog.tsx`, `src/components/editor/PropertiesPanel.tsx`, `src/components/editor/VariantsPanel.tsx` |
 | A002 | Engine Studio | `/studio` | `src/app/(dashboard)/studio/page.tsx`, `src/stores/engine-config-ui-store.ts`, `src/lib/tashjeer/engine-config-store.ts` |
 | A003 | Quran View | `/quran` | `src/app/(dashboard)/quran/page.tsx`, `src/components/quran/AyahTashjeerView.tsx`, `src/lib/tashjeer/ayah-tashjeer-source.ts` |
 | A004 | Tracking | `/tracking` | `src/app/(dashboard)/tracking/page.tsx`, `src/lib/storage/tracking-store.ts` |
@@ -34,20 +34,20 @@ This map is generated from `src/ui/feature-registry.ts`; exact interactive-eleme
 ## A001 — Editor
 
 - **Current route/surface:** `/editor` (active)
-- **Entry and primary files:** `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/EditorToolbar.tsx`, `src/components/editor/AyahNavigator.tsx`, `src/components/editor/TashjeerCanvas.tsx`, `src/components/editor/PropertiesPanel.tsx`, `src/components/editor/VariantsPanel.tsx`
-- **Components:** `EditorPage`, `EditorToolbar`, `AyahNavigator`, `TashjeerCanvas`, `PropertiesPanel`, `VariantsPanel`, `SmartCreateWizard`
+- **Entry and primary files:** `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/EditorToolbar.tsx`, `src/components/editor/AyahNavigator.tsx`, `src/components/editor/TashjeerCanvas.tsx`, `src/components/editor/EngineOrderTraceDialog.tsx`, `src/components/editor/PropertiesPanel.tsx`, `src/components/editor/VariantsPanel.tsx`
+- **Components:** `EditorPage`, `EditorToolbar`, `AyahNavigator`, `TashjeerCanvas`, `EngineOrderTraceDialog`, `PropertiesPanel`, `VariantsPanel`, `SmartCreateWizard`
 - **State/persistence owners:** `src/stores/editor-store.ts`, `src/lib/editor/selection-store.ts`
-- **Engine and data dependencies:** `src/lib/tashjeer/layout-engine.ts`, `src/lib/tashjeer/branch-engine.ts`, `src/lib/tashjeer/smart-create.ts`, `src/lib/tashjeer/clipboard.ts`, `src/lib/tashjeer/bulk-operations.ts`, `src/lib/tashjeer/merge-operations.ts`, `src/lib/tashjeer/manual-links.ts`, `src/lib/tashjeer/selection-commands.ts`
-- **Focused tests:** `tests/selection-store.test.ts`, `tests/editor-manual-actions.test.ts`, `tests/editor-bulk-actions.test.ts`, `tests/editor-multi-difference.test.ts`, `tests/package05-multi-difference.test.ts`, `tests/package06-wizard.test.ts`, `tests/package07-acceptance.test.ts`, `tests/e2e/editor-ph3.spec.ts`
+- **Engine and data dependencies:** `src/lib/tashjeer/layout-engine.ts`, `src/lib/tashjeer/branch-engine.ts`, `src/lib/tashjeer/smart-create.ts`, `src/lib/tashjeer/clipboard.ts`, `src/lib/tashjeer/order-trace.ts`, `src/lib/tashjeer/bulk-operations.ts`, `src/lib/tashjeer/merge-operations.ts`, `src/lib/tashjeer/manual-links.ts`, `src/lib/tashjeer/selection-commands.ts`
+- **Focused tests:** `tests/selection-store.test.ts`, `tests/editor-manual-actions.test.ts`, `tests/entry-transfer.test.ts`, `tests/order-trace.test.ts`, `tests/editor-bulk-actions.test.ts`, `tests/editor-multi-difference.test.ts`, `tests/package05-multi-difference.test.ts`, `tests/package06-wizard.test.ts`, `tests/package07-acceptance.test.ts`, `tests/e2e/editor-ph3.spec.ts`
 
 | Layer | UI identities | Owning files/systems |
 |---|---|---|
-| UI | `A020`, `A100`, `A101`, `A107`, `A111`, `A113`, `A114` | `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/` |
+| UI | `A020`, `A100`, `A101`, `A107`, `A111`, `A113`, `A114`, `A1448`, `A1450`, `A2213`, `A2214`, `A2215`, `A2216` | `src/app/(dashboard)/editor/page.tsx`, `src/components/editor/` |
 | Store | `A103`, `A104`, `A129` | `src/stores/editor-store.ts`, `src/lib/editor/selection-store.ts` |
-| Engine | `A111`, `A123`, `A128` | `src/lib/tashjeer/` |
+| Engine | `A111`, `A123`, `A128`, `A2213`, `A2214` | `src/lib/tashjeer/` |
 | Data Model | `A114`, `A121`, `A128` | `src/types/tashjeer.ts`, `src/lib/tashjeer/model/v8.ts` |
 | Persistence | `A134`, `A143`, `A144` | `src/lib/storage/document-store.ts`, `src/lib/storage/global-rules-store.ts` |
-| Tests | `A020`, `A333`, `A421` | `tests/editor-*.test.ts`, `tests/package0*.test.ts` |
+| Tests | `A020`, `A333`, `A421`, `A2213`, `A2214`, `A2215` | `tests/editor-*.test.ts`, `tests/entry-transfer.test.ts`, `tests/order-trace.test.ts`, `tests/package0*.test.ts` |
 
 ## A002 — Engine Studio
 
