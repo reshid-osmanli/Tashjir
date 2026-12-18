@@ -200,7 +200,7 @@ Feature definitions live in `src/ui/feature-registry.ts`. This document is gener
 - **Route/surface:** `/admin`
 - **Status:** `active`
 - **Purpose:** إدارة الأئمة والرواة والطرق محليا، مع تبويب قديم يحيل إعدادات المحرك إلى الاستوديو.
-- **Important child UI IDs:** `A028`, `A260`, `A502`, `A503`, `A261`, `A263`, `A510`, `A511`, `A512`, `A513`, `A514`, `A515`, `A516`, `A517`, `A518`, `A519`, `A520`, `A505`, `A506`, `A507`, `A508`, `A509`, `A521`, `A262`, `A528`, `A2060`, `A500`, `A501`, `A504`, `A522`, `A2091`, `A2092`, `A2093`, `A523`, `A524`, `A525`, `A526`, `A527`, `A529`, `A530`, `A531`, `A532`, `A533`, `A534`, `A535`, `A536`, `A2090`, `A2094`, `A2095`, `A2096`, `A2097`, `A2098`, `A2099`, `A2100`, `A2101`, `A2102`, `A2103`, `A2104`, `A2105`, `A2106`, `A2219`, `A2220`
+- **Important child UI IDs:** `A028`, `A260`, `A502`, `A503`, `A261`, `A263`, `A510`, `A511`, `A512`, `A513`, `A514`, `A515`, `A516`, `A517`, `A518`, `A519`, `A520`, `A2219`, `A2220`, `A505`, `A506`, `A507`, `A508`, `A509`, `A521`, `A262`, `A528`, `A2060`, `A500`, `A501`, `A504`, `A522`, `A2091`, `A2092`, `A2093`, `A523`, `A524`, `A525`, `A526`, `A527`, `A529`, `A530`, `A531`, `A532`, `A533`, `A534`, `A535`, `A536`, `A2090`, `A2094`, `A2095`, `A2096`, `A2097`, `A2098`, `A2099`, `A2100`, `A2101`, `A2102`, `A2103`, `A2104`, `A2105`, `A2106`, `A2219`, `A2220`
 - **Main files:** `src/app/(dashboard)/admin/page.tsx`, `src/lib/transmissions/catalog.ts`
 - **Main components:** `AdminPage`, `TransmissionManager`, `TransmissionEditor`
 - **Stores/persistence owners:** `src/lib/transmissions/catalog.ts`
