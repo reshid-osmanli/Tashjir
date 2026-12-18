@@ -115,6 +115,45 @@ describe('تطبيق الروابط اليدوية', () => {
     expect(merged?.mergedFrom).toContain(second.id);
   });
 
+  it('ينقل حكما واحدا من سطر مركب ويُبقي بقية أحكام المصدر كما هي', () => {
+    const { classic, layout } = buildTashjeer();
+    const source = classic.lines.find((line) => line.entries.length > 1);
+    expect(source).toBeDefined();
+    const sourceEntry = source!.entries[0]!;
+    const target = classic.lines.find((line) =>
+      line.id !== source!.id &&
+      line.entries.some((entry) =>
+        entry.variantId !== sourceEntry.variantId || entry.alternativeId !== sourceEntry.alternativeId
+      )
+    );
+    expect(target).toBeDefined();
+
+    const targetEntry = target!.entries[0]!;
+    const entryFaceKey = sourceEntry.variantId + '::' + sourceEntry.alternativeId;
+    const link = makeLink({
+      kind: 'ENTRY_TO_LINE',
+      from: { type: 'LINE', id: source!.id },
+      to: { type: 'FACE', id: targetEntry.variantId + '::' + targetEntry.alternativeId },
+      entryFaceKey,
+    });
+
+    const result = applyManualLinks(classic.lines, layout, [link], []);
+    expect(result.appliedMergeIds).toContain(link.id);
+
+    const sourceAfter = result.lines.find((line) => line.id === source!.id);
+    const targetAfter = result.lines.find((line) => line.id === target!.id);
+    expect(sourceAfter).toBeDefined();
+    expect(sourceAfter!.entries.some((entry) =>
+      entry.variantId === sourceEntry.variantId && entry.alternativeId === sourceEntry.alternativeId
+    )).toBe(false);
+    expect(sourceAfter!.entries.map((entry) => entry.variantId + '::' + entry.alternativeId)).toEqual(
+      source!.entries.slice(1).map((entry) => entry.variantId + '::' + entry.alternativeId)
+    );
+    expect(targetAfter?.entries.some((entry) =>
+      entry.variantId === sourceEntry.variantId && entry.alternativeId === sourceEntry.alternativeId
+    )).toBe(true);
+  });
+
   it('يربط جزءا من الآية بسطر آخر دون إنشاء سطر جديد (Line→Segment→Line)', () => {
     const { classic, layout } = buildTashjeer();
     const target = classic.lines[0];
