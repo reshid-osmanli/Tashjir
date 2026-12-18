@@ -179,7 +179,7 @@ export const FEATURE_REGISTRY = [
     mainFiles: ['src/app/(dashboard)/qiraat/page.tsx', 'src/data/qiraat-data/qiraat.ts'],
     mainComponents: ['QiraatPage', 'QiraatTree'],
     stores: [],
-    engineDependencies: ['src/data/qiraat-data/qiraat.ts', 'src/data/qiraat-data/symbols.ts', 'src/data/qiraat-data/narrator-profiles.ts'],
+    engineDependencies: ['src/data/qiraat-data/qiraat.ts', 'src/data/qiraat-data/narrator-profiles.ts'],
     testFiles: ['tests/catalog-order.test.ts', 'tests/reader-symbols.test.ts'],
     impactMap: [
       { layer: 'UI', files: ['src/app/(dashboard)/qiraat/page.tsx', 'src/components/visualization/QiraatTree.tsx'], uiIds: ['A025', 'A230', 'A231'], notes: 'Search/selection and selected-reading detail.' },
