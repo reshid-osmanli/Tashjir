@@ -633,6 +633,7 @@ export function linkKindToRelationType(kind: TashjeerLinkKind): RelationType {
       return 'MERGE';
     case 'SEGMENT_TO_LINE':
     case 'SEGMENT_TO_RULE':
+    case 'ENTRY_TO_LINE':
       return 'PART_OF';
     default:
       return 'MANUAL_LINK';
