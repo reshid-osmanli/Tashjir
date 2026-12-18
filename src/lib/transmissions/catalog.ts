@@ -175,7 +175,16 @@ export function readTransmissionCatalog(): TransmissionCatalog {
   try {
     const raw = window.localStorage.getItem(TRANSMISSION_CATALOG_STORAGE_KEY);
     if (!raw) return createDefaultTransmissionCatalog();
-    return normalizeTransmissionCatalog(JSON.parse(raw) as Partial<TransmissionCatalog>);
+    const stored = JSON.parse(raw) as Partial<TransmissionCatalog>;
+    const normalized = normalizeTransmissionCatalog(stored);
+    if ((stored.schemaVersion ?? 1) < TRANSMISSION_CATALOG_VERSION) {
+      try {
+        window.localStorage.setItem(TRANSMISSION_CATALOG_STORAGE_KEY, JSON.stringify(normalized));
+      } catch {
+        // فشل حفظ الترحيل لا يمنع الاستمرار بالرموز الصحيحة في الذاكرة.
+      }
+    }
+    return normalized;
   } catch {
     return createDefaultTransmissionCatalog();
   }
