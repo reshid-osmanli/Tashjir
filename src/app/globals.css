@@ -1452,3 +1452,45 @@
     line-height: 1.55;
   }
 }
+
+
+/* A1450/A1446 drag feedback: exact drop targets remain visible while dragging. */
+.entry-drag-hit-area {
+  fill: transparent;
+  pointer-events: all;
+  cursor: grab;
+}
+.entry-drag-hit-area:active { cursor: grabbing; }
+
+.tashjeer-drop-target-line {
+  animation: tashjeerDropLinePulse 720ms ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 4px rgb(124 58 237 / 28%));
+}
+.tashjeer-drop-target-word {
+  animation: tashjeerDropWordPulse 720ms ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 5px rgb(124 58 237 / 30%));
+}
+.tashjeer-transfer-ghost {
+  animation: tashjeerTransferGhost 150ms ease-out both;
+  will-change: transform, opacity;
+}
+@keyframes tashjeerDropLinePulse {
+  from { opacity: .62; }
+  to { opacity: 1; }
+}
+@keyframes tashjeerDropWordPulse {
+  from { opacity: .65; }
+  to { opacity: 1; }
+}
+@keyframes tashjeerTransferGhost {
+  from { opacity: 0; transform: translateY(5px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tashjeer-drop-target-line,
+  .tashjeer-drop-target-word,
+  .tashjeer-transfer-ghost {
+    animation: none !important;
+  }
+}
+

@@ -115,6 +115,77 @@ describe('تطبيق الروابط اليدوية', () => {
     expect(merged?.mergedFrom).toContain(second.id);
   });
 
+  it('يوصل الحكم إلى سطر العرض الذي اختاره المستخدم لا إلى أول سطر يحمل الوجه نفسه', () => {
+    const { classic, layout } = buildTashjeer();
+    const originalTarget = classic.lines.find((line) => line.entries.some((entry) => entry.variantId && entry.alternativeId))!;
+    const anchorEntry = originalTarget.entries.find((entry) => entry.variantId && entry.alternativeId)!;
+    const unselectedTarget = { ...originalTarget, id: 'target-unselected' };
+    const selectedTarget = { ...originalTarget, id: 'target-selected' };
+    const incomingEntry = {
+      ...anchorEntry,
+      variantId: 'incoming-rule',
+      alternativeId: 'incoming-face',
+      ruleLabel: 'حكم منقول',
+    };
+    const sourceLine = {
+      ...originalTarget,
+      id: 'incoming-source-line',
+      variantId: 'incoming-rule',
+      alternativeId: 'incoming-face',
+      entries: [incomingEntry],
+      marks: incomingEntry.marks,
+    };
+    const link = makeLink({
+      kind: 'DIFFERENCE_TO_LINE',
+      from: { type: 'RULE', id: 'incoming-rule' },
+      to: { type: 'FACE', id: `${anchorEntry.variantId}::${anchorEntry.alternativeId}` },
+      targetLineId: selectedTarget.id,
+    });
+
+    const result = applyManualLinks([unselectedTarget, selectedTarget, sourceLine], layout, [link], []);
+    expect(result.appliedMergeIds).toEqual([link.id]);
+    expect(result.lines).toHaveLength(2);
+    expect(result.lines.find((line) => line.id === 'incoming-source-line')).toBeUndefined();
+    expect(result.lines.find((line) => line.id === 'target-unselected')?.entries.some((entry) => entry.variantId === 'incoming-rule')).toBe(false);
+    expect(result.lines.find((line) => line.id === 'target-selected')?.entries.some((entry) => entry.variantId === 'incoming-rule')).toBe(true);
+  });
+
+  it('يدمج عدة اختلافات متتالية في سطر مرساة واحد ولا ينشئ سطرا لكل اختلاف', () => {
+    const { classic, layout } = buildTashjeer();
+    const target = classic.lines.find((line) => line.entries.some((entry) => entry.variantId && entry.alternativeId))!;
+    const anchorEntry = target.entries.find((entry) => entry.variantId && entry.alternativeId)!;
+    const incomingIds = ['incoming-rule-a', 'incoming-rule-b'];
+    const sources = incomingIds.map((variantId, index) => {
+      const incomingEntry = {
+        ...anchorEntry,
+        variantId,
+        alternativeId: `incoming-face-${index}`,
+        ruleLabel: `حكم منقول ${index + 1}`,
+      };
+      return {
+        ...target,
+        id: `source-line-${index}`,
+        variantId,
+        alternativeId: incomingEntry.alternativeId,
+        entries: [incomingEntry],
+        marks: incomingEntry.marks,
+      };
+    });
+    const links = incomingIds.map((variantId, index) => makeLink({
+      kind: 'DIFFERENCE_TO_LINE',
+      from: { type: 'RULE', id: variantId },
+      to: { type: 'FACE', id: `${anchorEntry.variantId}::${anchorEntry.alternativeId}` },
+      targetLineId: target.id,
+      notes: `merge ${index}`,
+    }));
+
+    const result = applyManualLinks([target, ...sources], layout, links, []);
+    expect(result.appliedMergeIds).toEqual(links.map((link) => link.id));
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]?.id).toBe(target.id);
+    expect(result.lines[0]?.entries.filter((entry) => incomingIds.includes(entry.variantId))).toHaveLength(2);
+  });
+
   it('يربط جزءا من الآية بسطر آخر دون إنشاء سطر جديد (Line→Segment→Line)', () => {
     const { classic, layout } = buildTashjeer();
     const target = classic.lines[0];

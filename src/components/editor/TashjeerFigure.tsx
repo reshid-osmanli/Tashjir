@@ -348,6 +348,7 @@ function WordShape({
         width={box.width + 8}
         height={box.height + 8}
         rx={6}
+        className={isTransferDropTarget ? 'tashjeer-drop-target-word' : undefined}
         fill={isTransferDropTarget ? '#ede9fe' : highlight}
         stroke={isTransferDropTarget ? '#7c3aed' : !characterMarkingActive && (isMarked || isSelected) ? '#0f766e' : 'transparent'}
         strokeWidth={isTransferDropTarget ? 2.2 : 1.2}
@@ -615,6 +616,7 @@ function ClassicLineShape({
         <rect
           data-ui-id="A2215"
           data-ui-instance={line.id}
+          className="tashjeer-drop-target-line"
           x={Math.min(startX, line.guideStartX) - 10}
           y={line.rowY - 18}
           width={Math.max(Math.max(endX, line.guideEndX) - Math.min(startX, line.guideStartX), 1) + 20}
@@ -838,6 +840,20 @@ function ClassicEntryShape({
           : undefined
       }
     >
+      {/* مساحة التقاط موسّعة للحكم: تسهّل بدء السحب دون تغيير موضعه أو تداخله مع الأحكام المجاورة. */}
+      {emphases.map((emphasis, emphasisIndex) => (
+        <rect
+          key={`drag-hit-${entry.alternativeId}-${emphasisIndex}`}
+          className="entry-drag-hit-area"
+          x={Math.min(emphasis.startX, emphasis.labelX) - 8}
+          y={rowY - 17}
+          width={Math.max(emphasis.endX - emphasis.startX, 24) + 16}
+          height={34}
+          rx={7}
+          fill="transparent"
+          pointerEvents="all"
+        />
+      ))}
       {/* نبضة الإحضار: إطار يومض حول مدى الأداة نفسها لا حول سطرها كله */}
       {isPulsing &&
         emphases.map((emphasis, emphasisIndex) => (

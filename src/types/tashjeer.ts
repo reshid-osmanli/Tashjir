@@ -674,6 +674,8 @@ export interface TashjeerLink {
   kind: TashjeerLinkKind;
   relation: TashjeerLinkRelation;
   from: LinkEndpoint;
+  /** معرّف سطر العرض الذي اختاره المستخدم عند إلحاق اختلاف بسطر (اختياري للتوافق مع الروابط القديمة). */
+  targetLineId?: string;
   to: LinkEndpoint;
   /**
    * تصنيف العلاقة بين اختلافين عند kind = DIFFERENCE_TO_DIFFERENCE (حزمة
