@@ -110,6 +110,7 @@ interface TashjeerCanvasProps {
 
 export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const panListenersRef = useRef<(() => void) | null>(null);
   const panState = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const [hoveredLineId, setHoveredLineId] = useState<string | null>(null);
   // A1448: حالات الضغط والتركيز تُدار هنا فيبقى TashjeerFigure نقي الرسم.
@@ -125,6 +126,9 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
   const pendingLineOrderPreview = useRef<CanvasLineOrderPreview | null>(null);
   const suppressLineClick = useRef(false);
   useEffect(() => () => {
+    panListenersRef.current?.();
+    panListenersRef.current = null;
+    panState.current = null;
     const active = lineOrderGesture.current;
     if (active?.timer !== null && active?.timer !== undefined) window.clearTimeout(active.timer);
     if (lineOrderRaf.current !== null) window.cancelAnimationFrame(lineOrderRaf.current);
@@ -354,7 +358,16 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
    */
   const handleWheel = useCallback(
     (event: WheelEvent<SVGSVGElement>) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      // التنقل الأفقي بلوحة اللمس، أو Shift + عجلة الفأرة، دون تغيير التكبير.
+      if (!event.ctrlKey && !event.metaKey) {
+        const horizontalDelta = event.deltaX || (event.shiftKey ? event.deltaY : 0);
+        if (horizontalDelta !== 0) {
+          event.preventDefault();
+          const scale = unitsPerPixel() / zoom;
+          setPan({ x: pan.x - horizontalDelta * scale, y: pan.y });
+        }
+        return;
+      }
       event.preventDefault();
 
       const factor = event.deltaY > 0 ? 0.92 : 1.08;
@@ -381,31 +394,41 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     (event: ReactMouseEvent<SVGSVGElement>) => {
       const isMiddleButton = event.button === 1;
       const isEmptyArea = event.target === svgRef.current;
-      // Alt + سحب: تحريك اللوحة من أي موضع، وهو أيسر في الآيات الطويلة التي
-      // تملأ الشاشة فلا يبقى فيها فراغ يُسحب منه.
+      // Alt + سحب: يمكن تحريك اللوحة حتى عندما تكون الآية تملأ مساحة الرسم.
       const isAltDrag = event.altKey && event.button === 0;
       if (!isMiddleButton && !isEmptyArea && !isAltDrag) return;
-      if (isAltDrag) event.preventDefault();
+      event.preventDefault();
 
-      panState.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+      panListenersRef.current?.();
+      const start = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+      panState.current = start;
+      const handleWindowMove = (nativeEvent: MouseEvent) => {
+        if (!panState.current) return;
+        const scale = unitsPerPixel() / zoom;
+        setPan({
+          x: start.panX + (nativeEvent.clientX - start.x) * scale,
+          y: start.panY + (nativeEvent.clientY - start.y) * scale,
+        });
+      };
+      const handleWindowUp = () => {
+        panState.current = null;
+        panListenersRef.current?.();
+        panListenersRef.current = null;
+      };
+      window.addEventListener('mousemove', handleWindowMove, true);
+      window.addEventListener('mouseup', handleWindowUp, true);
+      panListenersRef.current = () => {
+        window.removeEventListener('mousemove', handleWindowMove, true);
+        window.removeEventListener('mouseup', handleWindowUp, true);
+      };
     },
-    [pan]
-  );
-
-  const handleMouseMove = useCallback(
-    (event: ReactMouseEvent<SVGSVGElement>) => {
-      if (!panState.current) return;
-      const scale = unitsPerPixel();
-      setPan({
-        x: panState.current.panX + (event.clientX - panState.current.x) * scale,
-        y: panState.current.panY + (event.clientY - panState.current.y) * scale,
-      });
-    },
-    [setPan, unitsPerPixel]
+    [pan, setPan, unitsPerPixel, zoom]
   );
 
   const endPan = useCallback(() => {
     panState.current = null;
+    panListenersRef.current?.();
+    panListenersRef.current = null;
   }, []);
 
   // A1448 drag-and-drop: ترتيب مباشر من السطر المرسوم نفسه.
@@ -474,28 +497,45 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     clientY: number,
     active: CanvasEntryTransferGesture
   ): { kind: 'FACE'; lineId: string; faceKey: string; wordPosition: null } | { kind: 'WORD'; lineId: null; faceKey: null; wordPosition: number } | null => {
-    const hit = window.document.elementFromPoint(clientX, clientY);
-    const wordNode = hit?.closest<SVGGElement>('[data-word-position]');
-    const wordPosition = Number(wordNode?.dataset.wordPosition);
-    if (wordNode && Number.isSafeInteger(wordPosition) && wordPosition > 0) {
-      return { kind: 'WORD', lineId: null, faceKey: null, wordPosition };
-    }
-    const lineNode = hit?.closest<SVGGElement>('[data-line-id]');
-    const lineId = lineNode?.dataset.lineId;
-    if (!lineId || lineId === active.sourceLineId) return null;
-    if (document?.lines?.some((saved) => saved.id === lineId && saved.locked)) return null;
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const hits = typeof window.document.elementsFromPoint === 'function'
+      ? window.document.elementsFromPoint(clientX, clientY)
+      : [window.document.elementFromPoint(clientX, clientY)].filter((item): item is Element => item !== null);
 
-    const renderedLine = classic.lines.find((line) => line.id === lineId);
-    if (!renderedLine) return null;
-    const hitEntry = hit?.closest<SVGGElement>('[data-entry-variant]');
-    const hitVariantId = hitEntry?.dataset.entryVariant;
-    const hitAlternativeId = hitEntry?.dataset.entryAlternative;
-    const targetEntry = hitVariantId && hitAlternativeId
-      ? renderedLine.entries.find((entry) => entry.variantId === hitVariantId && entry.alternativeId === hitAlternativeId)
-      : renderedLine.entries.find((entry) => entry.variantId && entry.alternativeId);
-    if (!targetEntry?.variantId || !targetEntry.alternativeId) return null;
-    if (targetEntry.variantId === active.sourceVariantId) return null;
-    return { kind: 'FACE', lineId, faceKey: `${targetEntry.variantId}::${targetEntry.alternativeId}`, wordPosition: null };
+    // الكلمة لها الأولوية على السطر حتى يكون الإفلات على A1446 حاسما.
+    for (const hit of hits) {
+      const wordNode = hit.closest<SVGGElement>('[data-word-position]');
+      if (!wordNode || !svg.contains(wordNode)) continue;
+      const wordPosition = Number(wordNode.dataset.wordPosition);
+      if (Number.isSafeInteger(wordPosition) && wordPosition > 0) {
+        return { kind: 'WORD', lineId: null, faceKey: null, wordPosition };
+      }
+    }
+
+    // قد تكون نقطة الإفلات على مساحة فارغة من السطر لا فوق خطه أو نصه.
+    // نبحث في كل العناصر الواقعة تحت المؤشر، ونحتفظ بهوية سطر العرض نفسها.
+    for (const hit of hits) {
+      const lineNode = hit.closest<SVGGElement>('[data-line-id]');
+      if (!lineNode || !svg.contains(lineNode)) continue;
+      const lineId = lineNode.dataset.lineId;
+      if (!lineId || lineId === active.sourceLineId) continue;
+      if (document?.lines?.some((saved) => saved.id === lineId && saved.locked)) continue;
+
+      const renderedLine = classic.lines.find((line) => line.id === lineId);
+      if (!renderedLine) continue;
+      const hitEntry = hit.closest<SVGGElement>('[data-entry-variant]');
+      const hitVariantId = hitEntry?.dataset.entryVariant;
+      const hitAlternativeId = hitEntry?.dataset.entryAlternative;
+      const exactEntry = hitVariantId && hitAlternativeId
+        ? renderedLine.entries.find((entry) => entry.variantId === hitVariantId && entry.alternativeId === hitAlternativeId)
+        : undefined;
+      const targetEntry = exactEntry ?? renderedLine.entries.find((entry) => entry.variantId && entry.alternativeId);
+      if (!targetEntry?.variantId || !targetEntry.alternativeId) continue;
+      if (targetEntry.variantId === active.sourceVariantId) continue;
+      return { kind: 'FACE', lineId, faceKey: `${targetEntry.variantId}::${targetEntry.alternativeId}`, wordPosition: null };
+    }
+    return null;
   };
 
   const renderedScopeForEntry = (line: ClassicLine, entry: ClassicLineEntry) => {
@@ -678,6 +718,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       mode,
       sourceScope: active.sourceScope,
       remainingSourceScope: active.remainingSourceScope,
+      targetLineId,
     });
     setLineOrderNotice(notice);
   };
@@ -1030,9 +1071,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
         style={{ cursor }}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
         onMouseUp={endPan}
-        onMouseLeave={endPan}
         onContextMenu={handleContextMenu}
       >
         <defs>
@@ -1129,7 +1168,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       {entryTransferPreview && (
         <div
           data-ui-id="A2216"
-          className="pointer-events-none fixed z-[100] max-w-xs rounded-xl border border-violet-300 bg-white/95 px-3 py-2 shadow-xl"
+          className="tashjeer-transfer-ghost pointer-events-none fixed z-[100] max-w-xs rounded-xl border border-violet-300 bg-white/95 px-3 py-2 shadow-xl"
           style={{ left: entryTransferPreview.x + 14, top: entryTransferPreview.y + 14 }}
         >
           <p className={`text-[10px] font-bold ${entryTransferPreview.mode === 'COPY' ? 'text-sky-800' : 'text-violet-800'}`}>
@@ -1140,7 +1179,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
             {entryTransferPreview.targetWordPosition
               ? `أفلت على الكلمة ${ar(entryTransferPreview.targetWordPosition)} لنقل الحكم إليها مستقلا`
               : entryTransferPreview.targetLineId
-                ? 'أفلت الآن لإلحاقها بالسطر المضيء'
+                ? 'أفلت الآن لضم الحكم إلى هذا السطر وحده'
                 : 'حرّكها فوق سطر A1450 آخر أو كلمة من A1446'}
           </p>
         </div>
