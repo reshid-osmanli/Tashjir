@@ -142,7 +142,7 @@ function choiceReason(
   };
 }
 
-function explainOrdering(line: ClassicLine, nextLine: ClassicLine | null, lineIndex: number): Reason {
+function explainOrdering(line: ClassicLine, nextLine: ClassicLine | null): Reason {
   const trace = line.orderTrace;
   const nextTrace = nextLine?.orderTrace;
   if (!nextLine || !trace || !nextTrace) {
@@ -304,7 +304,7 @@ export function EngineOrderTraceDialog({
   onClose,
 }: EngineOrderTraceDialogProps) {
   const trace = line.orderTrace;
-  const reason = explainOrdering(line, nextLine, lineIndex);
+  const reason = explainOrdering(line, nextLine);
   const tone = TONE[reason.tone];
   const nextRank = nextLine?.orderTrace?.finalIndex;
 
