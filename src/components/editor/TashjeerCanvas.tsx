@@ -949,6 +949,12 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
             onLineReorderPointerMove={onLineReorderPointerMove}
             onLineReorderPointerUp={onLineReorderPointerUp}
             onLineReorderPointerCancel={onLineReorderPointerCancel}
+            onEntryPointerDown={onEntryPointerDown}
+            onEntryPointerMove={onEntryPointerMove}
+            onEntryPointerUp={onEntryPointerUp}
+            onEntryPointerCancel={onEntryPointerCancel}
+            entryDropTargetLineId={entryTransferPreview?.targetLineId ?? null}
+            onExplainOrder={(line) => setTraceLineId(line.id)}
             onLinePressed={(line) => setPressedLineId(line.id)}
             onLinePressEnd={() => setPressedLineId(null)}
             onLineFocus={(line) => setFocusedLineId(line.id)}
@@ -980,6 +986,18 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
           ) : null}
         </div>
       )}
+      {entryTransferPreview && (
+        <div
+          role="status"
+          className="pointer-events-none fixed z-[70] rounded-lg border border-emerald-300 bg-white/95 px-3 py-2 text-[11px] font-semibold text-emerald-900 shadow-xl"
+          style={{ left: entryTransferPreview.clientX + 14, top: entryTransferPreview.clientY + 14 }}
+        >
+          {entryTransferPreview.mode === 'COPY' ? 'نسخ حكم واحد' : 'نقل حكم واحد'}
+          <span className="mr-2 font-normal text-stone-500">
+            {entryTransferPreview.targetLineId ? 'أفلت لإتمام العملية' : 'أفلت فوق سطر آخر'}
+          </span>
+        </div>
+      )}
       <CanvasLegend characterMarkingActive={!readOnly && currentTool === 'mark' && markingMode === 'CHARACTERS'} />
 
       {/* بطاقة معلومات مصغرة للعنصر المُوجَّه إليه، أعلى اللوحة (FR-ED-02.3) */}
@@ -994,6 +1012,20 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       )}
 
       <SelectionContextMenu state={contextMenu} onClose={() => setContextMenu(null)} />
+
+      {traceLineId && (() => {
+        const index = classic.lines.findIndex((line) => line.id === traceLineId);
+        const line = index >= 0 ? classic.lines[index] : null;
+        return line ? (
+          <EngineOrderTraceDialog
+            line={line}
+            nextLine={classic.lines[index + 1] ?? null}
+            lineIndex={index}
+            totalLines={classic.lines.length}
+            onClose={() => setTraceLineId(null)}
+          />
+        ) : null;
+      })()}
 
       <button data-ui-id="A1432"
         type="button"
