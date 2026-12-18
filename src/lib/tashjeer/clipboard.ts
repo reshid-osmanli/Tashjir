@@ -43,7 +43,8 @@ export function transferEntryToLine(
   targetFaceKey: string,
   mode: EntryTransferMode,
   renderedScope?: VariantAlternative['scope'],
-  remainingSourceScope?: ReadingScope | null
+  remainingSourceScope?: ReadingScope | null,
+  targetLineId?: string | null
 ): EntryTransferResult {
   const reject = (error: string): EntryTransferResult => ({ document, error });
   const source = availableVariants.find((item) => item.id === sourceVariantId);
@@ -211,6 +212,7 @@ export function transferEntryToLine(
     relation: 'MERGE',
     from: { type: 'RULE', id: nextDifferenceId },
     to: { type: 'FACE', id: targetFaceKeyForLink },
+    ...(targetLineId ? { targetLineId } : {}),
     notes: mode === 'COPY'
       ? 'نسخ أداة واحدة من السطر وإلحاق النسخة بالسطر الهدف'
       : 'نقل أداة واحدة من السطر وإلحاقها بالسطر الهدف',
