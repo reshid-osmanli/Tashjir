@@ -171,6 +171,16 @@ function explainOrdering(line: ClassicLine, nextLine: ClassicLine | null, lineIn
     };
   }
 
+  if (line.source === 'MANUAL' || nextLine.source === 'MANUAL') {
+    return {
+      heading: 'سطر أضافه المحرر',
+      detail: line.source === 'MANUAL'
+        ? 'هذا السطر أنشأه المحرر يدويا، وليس نتيجة تركيب آلي. يظهر بعد الأسطر المولدة ما لم يحدد له المحرر رتبة في ترتيب هذا المستند أو القاعدة العامة.'
+        : 'السطر التالي أُضيف يدويا، أما السطر الحالي فمخرَج من المحرك؛ لذلك يظهر المخرج الآلي قبله في ترتيب القائمة الحالية.',
+      tone: 'amber',
+    };
+  }
+
   if (trace.mode === 'COMBINED' && nextTrace.mode === 'COMBINED') {
     if (trace.leadOrder !== undefined && nextTrace.leadOrder !== undefined &&
         trace.leadOrder !== nextTrace.leadOrder) {
