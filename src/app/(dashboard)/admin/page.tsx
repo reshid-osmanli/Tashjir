@@ -240,6 +240,36 @@ function TransmissionManager({
   });
   const dropClass = (id: string) => (dropTarget === id && drag?.id !== id ? 'ring-2 ring-emerald-400' : drag?.id === id ? 'opacity-50' : '');
 
+  /** الأسهم تعيد ترتيب المجموعة نفسها التي يستهدفها السحب، وتحفظ رتبا متصلة 1..n. */
+  const moveByStep = (kind: 'IMAM' | 'NARRATOR' | 'PATH', id: string, direction: -1 | 1, group?: string) => {
+    if (kind === 'IMAM') {
+      const index = imams.findIndex((item) => item.id === id);
+      const targetIndex = index + direction;
+      if (index < 0 || targetIndex < 0 || targetIndex >= imams.length) return;
+      onPersist({ ...catalog, imams: movePeer(catalog.imams, id, targetIndex) }, 'تغيّر ترتيب القراء.');
+      return;
+    }
+    if (kind === 'NARRATOR') {
+      const peers = catalog.narrators.filter((item) => item.imamId === group).sort((a, b) => a.order - b.order);
+      const index = peers.findIndex((item) => item.id === id);
+      const targetIndex = index + direction;
+      if (index < 0 || targetIndex < 0 || targetIndex >= peers.length) return;
+      onPersist(
+        { ...catalog, narrators: replacePeers(catalog.narrators, movePeer(peers, id, targetIndex)) },
+        'تغيّر ترتيب الرواة.'
+      );
+      return;
+    }
+    const peers = catalog.paths.filter((item) => item.narratorId === group).sort((a, b) => a.order - b.order);
+    const index = peers.findIndex((item) => item.id === id);
+    const targetIndex = index + direction;
+    if (index < 0 || targetIndex < 0 || targetIndex >= peers.length) return;
+    onPersist(
+      { ...catalog, paths: replacePeers(catalog.paths, movePeer(peers, id, targetIndex)) },
+      'تغيّر ترتيب الطرق.'
+    );
+  };
+
   const removeImam = async (imam: ReadingImam) => {
     const relatedNarrators = catalog.narrators.filter((narrator) => narrator.imamId === imam.id);
     const relatedIds = new Set(relatedNarrators.map((narrator) => narrator.id));
@@ -359,7 +389,15 @@ function TransmissionManager({
                         <p className="text-[11px] text-stone-500">{imam.region || 'البلد غير مسجل'} · {imam.slug}</p>
                       </div>
                     </div>
-                    <div className="flex gap-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <button data-ui-id="A2219" data-ui-instance={`IMAM:${imam.id}`} type="button"
+                        disabled={imam.order <= 1} title="تقديم القارئ" aria-label={`تقديم القارئ ${imam.name}`}
+                        onClick={(event) => { event.stopPropagation(); moveByStep('IMAM', imam.id, -1); }}
+                        className="rounded border border-stone-300 px-1.5 py-1 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↑</button>
+                      <button data-ui-id="A2220" data-ui-instance={`IMAM:${imam.id}`} type="button"
+                        disabled={imam.order >= imams.length} title="تأخير القارئ" aria-label={`تأخير القارئ ${imam.name}`}
+                        onClick={(event) => { event.stopPropagation(); moveByStep('IMAM', imam.id, 1); }}
+                        className="rounded border border-stone-300 px-1.5 py-1 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↓</button>
                       <TinyButton data-ui-instance={String(imam.id)} data-ui-id="A511" onClick={() => onOpenEditor({ kind: 'NARRATOR', imamId: imam.id })}>إضافة راوٍ</TinyButton>
                       <TinyButton data-ui-instance={String(imam.id)} data-ui-id="A512" onClick={() => onOpenEditor({ kind: 'IMAM', id: imam.id })}>تعديل</TinyButton>
                       <TinyButton data-ui-id="A513" tone="danger" onClick={() => removeImam(imam)}>حذف</TinyButton>
@@ -385,7 +423,15 @@ function TransmissionManager({
                                   <p className="text-[11px] text-stone-500">ترتيب الراوي: {toArabicDigits(narrator.order)} · الطيبة: {narrator.legacyOrderInTayyibah != null ? toArabicDigits(narrator.legacyOrderInTayyibah) : '—'}</p>
                                 </div>
                               </div>
-                              <div className="flex gap-1.5">
+                              <div className="flex items-center gap-1.5">
+                                <button data-ui-id="A2219" data-ui-instance={`NARRATOR:${narrator.id}`} type="button"
+                                  disabled={narrator.order <= 1} title="تقديم الراوي" aria-label={`تقديم الراوي ${narrator.name}`}
+                                  onClick={(event) => { event.stopPropagation(); moveByStep('NARRATOR', narrator.id, -1, imam.id); }}
+                                  className="rounded border border-stone-300 px-1.5 py-1 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↑</button>
+                                <button data-ui-id="A2220" data-ui-instance={`NARRATOR:${narrator.id}`} type="button"
+                                  disabled={narrator.order >= imamNarrators.length} title="تأخير الراوي" aria-label={`تأخير الراوي ${narrator.name}`}
+                                  onClick={(event) => { event.stopPropagation(); moveByStep('NARRATOR', narrator.id, 1, imam.id); }}
+                                  className="rounded border border-stone-300 px-1.5 py-1 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↓</button>
                                 <TinyButton data-ui-instance={String(narrator.id)} data-ui-id="A515" onClick={() => onOpenEditor({ kind: 'PATH', narratorId: narrator.id })}>إضافة طريق</TinyButton>
                                 <TinyButton data-ui-instance={String(narrator.id)} data-ui-id="A516" onClick={() => onOpenEditor({ kind: 'NARRATOR', id: narrator.id })}>تعديل</TinyButton>
                                 <TinyButton data-ui-id="A517" tone="danger" onClick={() => removeNarrator(narrator)}>حذف</TinyButton>
@@ -404,7 +450,15 @@ function TransmissionManager({
                                       </span>
                                       <span className="block truncate text-[10px] text-stone-500">{toArabicDigits(path.order)} · {path.code}</span>
                                     </span>
-                                    <span className="flex shrink-0 gap-1">
+                                    <span className="flex shrink-0 items-center gap-1">
+                                      <button data-ui-id="A2219" data-ui-instance={`PATH:${path.id}`} type="button"
+                                        disabled={path.order <= 1} title="تقديم الطريق" aria-label={`تقديم الطريق ${path.shortName}`}
+                                        onClick={(event) => { event.stopPropagation(); moveByStep('PATH', path.id, -1, narrator.id); }}
+                                        className="rounded border border-stone-300 px-1.5 py-0.5 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↑</button>
+                                      <button data-ui-id="A2220" data-ui-instance={`PATH:${path.id}`} type="button"
+                                        disabled={path.order >= paths.length} title="تأخير الطريق" aria-label={`تأخير الطريق ${path.shortName}`}
+                                        onClick={(event) => { event.stopPropagation(); moveByStep('PATH', path.id, 1, narrator.id); }}
+                                        className="rounded border border-stone-300 px-1.5 py-0.5 text-xs text-stone-700 hover:bg-white disabled:opacity-30">↓</button>
                                       <button data-ui-instance={String(path.id)} data-ui-id="A519" type="button" onClick={() => onOpenEditor({ kind: 'PATH', id: path.id })} className="text-[10px] text-emerald-800 hover:underline">تعديل</button>
                                       <button data-ui-id="A520" type="button" onClick={() => removePath(path)} className="text-[10px] text-red-700 hover:underline">حذف</button>
                                     </span>
