@@ -50,7 +50,7 @@ export function transferEntryToLine(
   const alternative = source?.alternatives.find((item) => item.id === sourceAlternativeId);
   if (!source || !alternative || alternative.isBase) return reject('الأداة المصدر لم تعد موجودة أو أنها وجه الأساس.');
   // «WORD::<position>» وجهة كلمة من A1446؛ أما بقية المفاتيح فهي وجوه A1450.
-  const wordTargetMatch = /^WORD::([1-9]\\d*)$/.exec(targetFaceKey);
+  const wordTargetMatch = /^WORD::([1-9]\d*)$/.exec(targetFaceKey);
   const targetWordPosition = wordTargetMatch ? Number(wordTargetMatch[1]) : null;
   let targetFaceKeyForLink: string | null = null;
   if (wordTargetMatch) {
