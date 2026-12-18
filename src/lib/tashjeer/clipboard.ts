@@ -1,4 +1,4 @@
-import type { LineSegment, TashjeerDocument, TashjeerLink, Variant, VariantAlternative } from '@/types/tashjeer';
+import type { LineSegment, ReadingScope, TashjeerDocument, TashjeerLink, Variant, VariantAlternative } from '@/types/tashjeer';
 import type { GlobalRule } from '@/lib/storage/global-rules-store';
 import { createEntityId } from './model/v8';
 
@@ -42,7 +42,8 @@ export function transferEntryToLine(
   sourceAlternativeId: string,
   targetFaceKey: string,
   mode: EntryTransferMode,
-  renderedScope?: VariantAlternative['scope']
+  renderedScope?: VariantAlternative['scope'],
+  remainingSourceScope?: ReadingScope | null
 ): EntryTransferResult {
   const reject = (error: string): EntryTransferResult => ({ document, error });
   const source = availableVariants.find((item) => item.id === sourceVariantId);
@@ -73,8 +74,11 @@ export function transferEntryToLine(
 
   const now = new Date().toISOString();
   const nextDifferenceId = createEntityId('copy');
-  const nextAlternativeId = mode === 'COPY' ? createEntityId('copy') : alternative.id;
-  const nextAlternative: VariantAlternative = mode === 'COPY'
+  // إذا كان السطر المختار يمثل بعض قراء الوجه فقط، تنشأ هوية للجزء المنقول
+  // ويبقى الوجه الأصلي بنطاق بقية القراء. النقل الكامل يحفظ معرّف الوجه.
+  const partialMove = mode === 'MOVE' && remainingSourceScope != null;
+  const nextAlternativeId = mode === 'COPY' || partialMove ? createEntityId('copy') : alternative.id;
+  const nextAlternative: VariantAlternative = mode === 'COPY' || partialMove
     ? {
         ...structuredClone(alternative),
         id: nextAlternativeId,
@@ -114,26 +118,57 @@ export function transferEntryToLine(
   let variants = document.variants;
   let links = document.links ?? [];
   if (mode === 'MOVE' && storedSource) {
-    const remaining = storedSource.alternatives.filter((item) => item.id !== sourceAlternativeId);
+    const remaining = storedSource.alternatives.flatMap((item) => {
+      if (item.id !== sourceAlternativeId) return [item];
+      if (partialMove) {
+        return [{
+          ...item,
+          scope: structuredClone(remainingSourceScope!),
+          updatedAt: now,
+        }];
+      }
+      return [];
+    });
     const sourceRemains = remaining.length > 0;
     variants = document.variants.flatMap((item) => {
       if (item.id !== sourceVariantId) return [item];
-      return sourceRemains ? [{ ...item, alternatives: remaining, alternativeOrder: item.alternativeOrder?.filter((id) => id !== sourceAlternativeId), updatedAt: now }] : [];
+      return sourceRemains
+        ? [{
+            ...item,
+            alternatives: remaining,
+            alternativeOrder: partialMove
+              ? item.alternativeOrder
+              : item.alternativeOrder?.filter((id) => id !== sourceAlternativeId),
+            updatedAt: now,
+          }]
+        : [];
     });
 
     const oldFaceKey = `${sourceVariantId}::${sourceAlternativeId}`;
     const newFaceKey = `${nextDifferenceId}::${nextAlternativeId}`;
-    links = links.map((link) => {
-      const remap = (endpoint: TashjeerLink['from']): TashjeerLink['from'] => {
-        if (endpoint.type === 'FACE' && endpoint.id === oldFaceKey) {
-          return { ...endpoint, id: newFaceKey };
-        }
-        if (!sourceRemains && endpoint.type === 'RULE' && endpoint.id === sourceVariantId) {
-          return { ...endpoint, id: nextDifferenceId };
-        }
-        return endpoint;
+    const remap = (endpoint: TashjeerLink['from']): TashjeerLink['from'] => {
+      if (endpoint.type === 'FACE' && endpoint.id === oldFaceKey) {
+        return { ...endpoint, id: newFaceKey };
+      }
+      if (!sourceRemains && endpoint.type === 'RULE' && endpoint.id === sourceVariantId) {
+        return { ...endpoint, id: nextDifferenceId };
+      }
+      return endpoint;
+    };
+    links = links.flatMap((link) => {
+      const touchesMovedFace =
+        (link.from.type === 'FACE' && link.from.id === oldFaceKey) ||
+        (link.to.type === 'FACE' && link.to.id === oldFaceKey);
+      const movedRelation = {
+        ...link,
+        id: partialMove ? createEntityId('link') : link.id,
+        from: remap(link.from),
+        to: remap(link.to),
+        ...(partialMove ? { createdAt: now, updatedAt: now } : {}),
       };
-      return { ...link, from: remap(link.from), to: remap(link.to) };
+      // الروابط الوجهية السابقة تصف الوجه قبل تقسيم نطاقه؛ أبقها على البقية
+      // وانسخها إلى الوجه المنقول حتى لا تضيع علاقة أي مجموعة من القراء.
+      return partialMove && touchesMovedFace ? [link, movedRelation] : [movedRelation];
     });
   }
 
