@@ -554,6 +554,144 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     }
   };
 
+  const resolveEntryDropTarget = (clientX: number, clientY: number, sourceLineId: string) => {
+    const hit = window.document.elementFromPoint(clientX, clientY);
+    const lineElement = hit?.closest<SVGGElement>('[data-line-id]');
+    const targetLineId = lineElement?.dataset.lineId;
+    if (!targetLineId || targetLineId === sourceLineId) return null;
+    const targetLine = classic.lines.find((line) => line.id === targetLineId);
+    if (!targetLine) return null;
+
+    const entryElement = hit?.closest<SVGGElement>('[data-entry-variant][data-entry-alternative]');
+    const entryVariantId = entryElement?.dataset.entryVariant;
+    const entryAlternativeId = entryElement?.dataset.entryAlternative;
+    const targetEntry = entryVariantId && entryAlternativeId
+      ? targetLine.entries.find((entry) =>
+          entry.variantId === entryVariantId && entry.alternativeId === entryAlternativeId
+        )
+      : targetLine.entries.find((entry) => entry.variantId && entry.alternativeId);
+    if (!targetEntry?.variantId || !targetEntry.alternativeId) return null;
+    return {
+      targetLineId,
+      targetFaceKey: targetEntry.variantId + '::' + targetEntry.alternativeId,
+    };
+  };
+
+  const clearEntryTransferGesture = (releaseCapture = true) => {
+    const active = entryTransferGesture.current;
+    if (!active) return;
+    entryTransferGesture.current = null;
+    if (releaseCapture) {
+      try {
+        if (active.element.hasPointerCapture(active.pointerId)) active.element.releasePointerCapture(active.pointerId);
+      } catch {
+        // بعض إصدارات SVG لا تدعم تحرير الالتقاط بعد زوال العنصر.
+      }
+    }
+    setEntryTransferPreview(null);
+  };
+
+  const onEntryPointerDown = (
+    line: ClassicLine,
+    entry: ClassicLineEntry,
+    event: ReactPointerEvent<SVGGElement>
+  ) => {
+    if (
+      !canTransferEntries ||
+      !event.isPrimary ||
+      event.button !== 0 ||
+      !(event.ctrlKey || event.metaKey) ||
+      !entry.variantId ||
+      !entry.alternativeId ||
+      entry.variantId.startsWith('segment:')
+    ) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    clearEntryTransferGesture();
+    const active: EntryTransferGesture = {
+      pointerId: event.pointerId,
+      sourceLineId: line.id,
+      sourceVariantId: entry.variantId,
+      sourceAlternativeId: entry.alternativeId,
+      mode: event.shiftKey ? 'MOVE' : 'COPY',
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      started: false,
+      element: event.currentTarget,
+    };
+    entryTransferGesture.current = active;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* best effort */ }
+  };
+
+  const onEntryPointerMove = (
+    _line: ClassicLine,
+    _entry: ClassicLineEntry,
+    event: ReactPointerEvent<SVGGElement>
+  ) => {
+    const active = entryTransferGesture.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    const distance = Math.hypot(event.clientX - active.startClientX, event.clientY - active.startClientY);
+    if (!active.started && distance < 6) return;
+    active.started = true;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = resolveEntryDropTarget(event.clientX, event.clientY, active.sourceLineId);
+    setEntryTransferPreview({
+      sourceLineId: active.sourceLineId,
+      mode: active.mode,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      targetLineId: target?.targetLineId ?? null,
+      targetFaceKey: target?.targetFaceKey ?? null,
+    });
+  };
+
+  const onEntryPointerUp = async (
+    _line: ClassicLine,
+    _entry: ClassicLineEntry,
+    event: ReactPointerEvent<SVGGElement>
+  ) => {
+    const active = entryTransferGesture.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    const started = active.started;
+    const target = started
+      ? resolveEntryDropTarget(event.clientX, event.clientY, active.sourceLineId)
+      : null;
+    clearEntryTransferGesture();
+    if (!started) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    suppressEntryClick.current = true;
+    window.setTimeout(() => { suppressEntryClick.current = false; }, 0);
+
+    if (!target) {
+      setLineOrderNotice('أفلت الحكم فوق سطر آخر يحتوي على وجه هدف؛ لم تتغير البيانات.');
+      return;
+    }
+    const message = await useEditorStore.getState().requestTransferEntryToLine({
+      sourceLineId: active.sourceLineId,
+      sourceVariantId: active.sourceVariantId,
+      sourceAlternativeId: active.sourceAlternativeId,
+      targetLineId: target.targetLineId,
+      targetFaceKey: target.targetFaceKey,
+      mode: active.mode,
+    });
+    setLineOrderNotice(message);
+  };
+
+  const onEntryPointerCancel = (
+    _line: ClassicLine,
+    _entry: ClassicLineEntry,
+    event: ReactPointerEvent<SVGGElement>
+  ) => {
+    const active = entryTransferGesture.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    clearEntryTransferGesture();
+    setLineOrderNotice('أُلغي نسخ/نقل الحكم؛ لم تتغير البيانات.');
+  };
+
   const saveRenderedOrderAsEngineRule = () => {
     if (!document?.lineOrder?.length) return;
     const keys = [...new Set(classic.lines.map(manualLineOrderKey).filter(Boolean))];
