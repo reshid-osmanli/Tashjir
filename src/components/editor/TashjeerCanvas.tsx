@@ -78,6 +78,7 @@ interface CanvasEntryTransferGesture {
   sourceLineId: string;
   sourceVariantId: string;
   sourceAlternativeId: string;
+  sourceLabel: string;
   startClientX: number;
   startClientY: number;
   started: boolean;
@@ -507,6 +508,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       sourceLineId: line.id,
       sourceVariantId: entry.variantId,
       sourceAlternativeId: entry.alternativeId,
+      sourceLabel: entry.ruleLabel || entry.categoryLabel || 'الأداة المحددة',
       startClientX: event.clientX,
       startClientY: event.clientY,
       started: false,
@@ -518,7 +520,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* best-effort for SVG pointer capture */ }
     setEntryTransferPreview({
       mode,
-      sourceLabel: entry.ruleLabel || entry.categoryLabel || 'الأداة المحددة',
+      sourceLabel: active.sourceLabel,
       x: event.clientX,
       y: event.clientY,
       targetLineId: null,
@@ -539,7 +541,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     active.targetFaceKey = target?.faceKey ?? null;
     setEntryTransferPreview({
       mode: active.mode,
-      sourceLabel: entryTransferPreview?.sourceLabel ?? 'الأداة المحددة',
+      sourceLabel: active.sourceLabel,
       x: event.clientX,
       y: event.clientY,
       targetLineId: active.targetLineId,
