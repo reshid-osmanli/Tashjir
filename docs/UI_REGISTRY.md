@@ -41,6 +41,9 @@
             - **A1440** — SymbolsLegend — SymbolsLegend (control) (control, active)
           - **A1441** — SymbolsLegend — getNarratorsByTayyibah(catalog).map((narrator) => ( <li key={narrator.id} className="flex items-center gap-1.5 text-[11px] text-stone-700"> <span className="fle (list) (list, active)
             - **A1442** — SymbolsLegend — SymbolsLegend (control) (control, active)
+        - **A2213** — Engine Order Trace Button (button, active)
+          - **A2214** — Engine Order Trace Dialog (dialog, active)
+        - **A2216** — Single Entry Transfer Preview (panel, active)
       - **A112** — Selection Breadcrumb (panel, active)
     - **A101** — Editor Toolbar (toolbar, active)
       - **A102** — Editor Tool Palette (control, active)
@@ -871,6 +874,7 @@
       - **A1448** — Classic Line Selection Template (control, active)
         - **A1449** — ClassicLineShape — ClassicLineShape (control) (control, retired)
         - **A1450** — Classic Entry Selection Template (control, active)
+        - **A2215** — Single Entry Line Drop Target (drop-zone, active)
     - **A1445** — TashjeerFigure — TashjeerFigure (control) (control, retired)
     - **A1451** — ReaderSymbols — chips.map((chip) => ( <g key={chip.key} onClick={ chip.reader && onReaderClick ? (event) => { // لا نفتح تحرير الوجه عند النقر على الرمز؛ المقصود صاحبه. event.s (control) (control, active)
       - **A1452** — Reader Symbol Selection Template (control, active)
@@ -3607,6 +3611,10 @@
 | A2210 | option | AyahNavigator Qira'at — شعبة عن عاصم | A2206 | `/editor` | `AyahNavigator` | `src/components/editor/AyahNavigator.tsx` | active |
 | A2211 | panel | Line Order Floating Drag Preview | A975 | `/editor` | `DragPreview` | `src/components/editor/LineOrderEditor.tsx` | active |
 | A2212 | panel | Line Merge Floating Drag Preview | A975 | `/editor` | `DragPreview` | `src/components/editor/LineOrderEditor.tsx` | active |
+| A2213 | button | Engine Order Trace Button | A111 | `/editor` | `TashjeerCanvas` | `src/components/editor/TashjeerCanvas.tsx` | active |
+| A2214 | dialog | Engine Order Trace Dialog | A2213 | `/editor` | `EngineOrderTraceDialog` | `src/components/editor/EngineOrderTraceDialog.tsx` | active |
+| A2215 | drop-zone | Single Entry Line Drop Target | A1448 | `/editor` | `ClassicLineShape` | `src/components/editor/TashjeerFigure.tsx` | active |
+| A2216 | panel | Single Entry Transfer Preview | A111 | `/editor` | `TashjeerCanvas` | `src/components/editor/TashjeerCanvas.tsx` | active |
 
 ## السجلات الكاملة
 
@@ -48282,6 +48290,106 @@
 - **Dependencies:** —
 - **Related UI IDs:** `A975`, `A124`, `A125`
 - **Code references (not UI IDs):** `createPortal`, `previewTransform`, `data-drag-mode`, `data-pointer-x`
+
+</details>
+
+<details>
+<summary><strong>A2213 — Engine Order Trace Button</strong></summary>
+
+- **Type:** `button`
+- **Feature:** A001 — Editor
+- **Parent:** A111
+- **Route:** `/editor`
+- **Component:** `TashjeerCanvas`
+- **Source:** `src/components/editor/TashjeerCanvas.tsx`
+- **Purpose:** زر يفتح تتبع ترتيب المحرك ويعرض سبب تقدّم كل سطر على السطر التالي.
+- **Behavior:** يفتح EngineOrderTraceDialog للآية الحالية دون تعديل المستند أو إعدادات المحرك.
+- **Constraints:** أداة تشخيص للقراءة فقط؛ لا تعيد ترتيب الأسطر ولا تغيّر نتائج المحرك.
+- **Actions:** [{"event":"onClick","expression":"() => setShowEngineOrderTrace(true)"}]
+- **Stores:** —
+- **Logic files:** `src/lib/tashjeer/order-trace.ts`, `src/lib/tashjeer/classic-tashjeer.ts`, `src/lib/tashjeer/combination-engine.ts`, `src/lib/tashjeer/ordering.ts`
+- **Tests (regression boundary):** `tests/order-trace.test.ts`
+- **Shortcuts:** —
+- **Identity mode:** static
+- **Status:** `active`
+- **Dependencies:** `A2214`
+- **Related UI IDs:** `A1448`, `A1450`, `A2214`
+- **Code references (not UI IDs):** `buildEngineOrderTrace`, `setShowEngineOrderTrace`, `engineOrderPairs`
+
+</details>
+
+<details>
+<summary><strong>A2214 — Engine Order Trace Dialog</strong></summary>
+
+- **Type:** `dialog`
+- **Feature:** A001 — Editor
+- **Parent:** A2213
+- **Route:** `/editor`
+- **Component:** `EngineOrderTraceDialog`
+- **Source:** `src/components/editor/EngineOrderTraceDialog.tsx`
+- **Purpose:** نافذة مقارنة ملونة للأسطر المتجاورة تعرض العامل الحاسم وقيم الترتيب مع الانتقال إلى فحص السطر.
+- **Behavior:** تعرض البطاقات لكل زوج متجاور؛ أزرار فحص السطر تنقل التحديد إلى الأداة الممثلة في اللوحة.
+- **Constraints:** لا تغيّر بيانات الآية أو ترتيب الأسطر؛ تغلق بزر الإغلاق أو Escape.
+- **Actions:** [{"event":"onClick","expression":"onInspectLine(pair.previous)"},{"event":"onClick","expression":"onInspectLine(pair.next)"}]
+- **Stores:** `src/stores/editor-store.ts`
+- **Logic files:** `src/lib/tashjeer/order-trace.ts`
+- **Tests (regression boundary):** `tests/order-trace.test.ts`
+- **Shortcuts:** `Esc`
+- **Identity mode:** static
+- **Status:** `active`
+- **Dependencies:** `A2213`, `A1450`
+- **Related UI IDs:** `A1448`, `A1450`, `A2213`
+- **Code references (not UI IDs):** `EngineOrderTraceDialog`, `onInspectLine`, `OrderTraceStep`
+
+</details>
+
+<details>
+<summary><strong>A2215 — Single Entry Line Drop Target</strong></summary>
+
+- **Type:** `drop-zone`
+- **Feature:** A001 — Editor
+- **Parent:** A1448
+- **Route:** `/editor`
+- **Component:** `ClassicLineShape`
+- **Source:** `src/components/editor/TashjeerFigure.tsx`
+- **Purpose:** حد بصري ملون يبيّن السطر الهدف عند سحب أداة واحدة من A1450.
+- **Behavior:** يُبرز السطر الهدف بإطار بنفسجي متقطع عند مرور أداة واحدة فوقه.
+- **Constraints:** قالب متكرر؛ لا يغيّر بيانات أو يدمج السطر كاملا؛ لا يقبل المصدر نفسه أو السطور المقفلة.
+- **Actions:** []
+- **Stores:** `src/stores/editor-store.ts`
+- **Logic files:** `src/lib/tashjeer/clipboard.ts`, `src/lib/tashjeer/manual-links.ts`
+- **Tests (regression boundary):** `tests/entry-transfer.test.ts`
+- **Shortcuts:** `Ctrl+سحب`, `Ctrl+Shift+سحب`
+- **Identity mode:** template
+- **Status:** `active`
+- **Dependencies:** `A1450`
+- **Related UI IDs:** `A1450`, `A1448`, `A2216`
+- **Code references (not UI IDs):** `isEntryDropTarget`, `entryDropTargetLineId`, `data-ui-instance`
+
+</details>
+
+<details>
+<summary><strong>A2216 — Single Entry Transfer Preview</strong></summary>
+
+- **Type:** `panel`
+- **Feature:** A001 — Editor
+- **Parent:** A111
+- **Route:** `/editor`
+- **Component:** `TashjeerCanvas`
+- **Source:** `src/components/editor/TashjeerCanvas.tsx`
+- **Purpose:** معاينة عائمة أثناء نسخ أداة واحدة أو نقلها من سطر إلى سطر آخر.
+- **Behavior:** تتبع المؤشر وتوضح وضع النسخ أو النقل وتنبّه المستخدم عند ظهور سطر صالح للإفلات.
+- **Constraints:** عنصر عرض فقط؛ لا يغيّر المستند قبل الإفلات على سطر صالح.
+- **Actions:** []
+- **Stores:** `src/stores/editor-store.ts`
+- **Logic files:** `src/lib/tashjeer/clipboard.ts`
+- **Tests (regression boundary):** `tests/entry-transfer.test.ts`
+- **Shortcuts:** `Ctrl+سحب`, `Ctrl+Shift+سحب`
+- **Identity mode:** static
+- **Status:** `active`
+- **Dependencies:** `A1450`, `A2215`
+- **Related UI IDs:** `A1450`, `A2215`
+- **Code references (not UI IDs):** `entryTransferPreview`, `onEntryPointerDown`, `onEntryPointerMove`, `onEntryPointerUp`
 
 </details>
 
