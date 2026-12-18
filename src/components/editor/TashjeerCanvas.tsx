@@ -23,6 +23,7 @@ import { TashjeerFigure } from './TashjeerFigure';
 import { EngineOrderTraceDialog } from './EngineOrderTraceDialog';
 import { buildEngineOrderTrace } from '@/lib/tashjeer/order-trace';
 import { getNarratorsByTayyibah } from '@/lib/tashjeer/symbols';
+import { resolveScope } from '@/lib/tashjeer/scope';
 import { getImamsWithSymbols } from '@/lib/tashjeer/reader-symbols';
 import { getNarratorProfile } from '@/data/qiraat-data/narrator-profiles';
 import { getEffectiveVariants } from '@/lib/quran-logic/global-rule-engine';
@@ -79,6 +80,7 @@ interface CanvasEntryTransferGesture {
   sourceVariantId: string;
   sourceAlternativeId: string;
   sourceScope: import('@/types/tashjeer').ReadingScope;
+  remainingSourceScope: import('@/types/tashjeer').ReadingScope | null;
   sourceLabel: string;
   startClientX: number;
   startClientY: number;
@@ -491,8 +493,8 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     const alternative = source?.alternatives.find((item) => item.id === entry.alternativeId);
     if (!alternative) return null;
 
-    // الأوجه المقيّدة بالطرق تبقى مقيدة بالطرق التي ظهرت فعلا على السطر؛
-    // أما الرواة الظاهرون كوحدة كاملة فتدخل جميع طرقهم المعتمدة ضمن التقاطع.
+    // يُقسم نطاق الوجه إلى القراء الظاهرين في هذا السطر وبقية قرائه؛ حتى لا
+    // يؤدي نقل مجموعة واحدة إلى حذف قراءة بقية الرواة أو الطرق.
     if (alternative.scope.kind === 'PATHS') {
       const explicitPathIds = line.readers
         .filter((reader) => reader.kind === 'PATH')
@@ -504,12 +506,28 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
         .filter((path) => fullNarratorIds.includes(path.narratorId))
         .map((path) => path.id);
       const renderedPathIds = new Set([...explicitPathIds, ...impliedPathIds]);
-      const pathIds = (alternative.scope.pathIds ?? []).filter((id) => renderedPathIds.has(id));
+      const originalPathIds = alternative.scope.pathIds ?? [];
+      const pathIds = originalPathIds.filter((id) => renderedPathIds.has(id));
       if (pathIds.length === 0) return null;
-      return { kind: 'PATHS' as const, pathIds };
+      const remainingPathIds = originalPathIds.filter((id) => !pathIds.includes(id));
+      return {
+        sourceScope: { kind: 'PATHS' as const, pathIds },
+        remainingSourceScope: remainingPathIds.length
+          ? { kind: 'PATHS' as const, pathIds: remainingPathIds }
+          : null,
+      };
     }
 
-    return { kind: 'NARRATORS' as const, narratorIds: [...line.narratorIds] };
+    const originalNarratorIds = resolveScope(alternative.scope, catalog);
+    const renderedNarratorIds = originalNarratorIds.filter((id) => line.narratorIds.includes(id));
+    if (renderedNarratorIds.length === 0) return null;
+    const remainingNarratorIds = originalNarratorIds.filter((id) => !renderedNarratorIds.includes(id));
+    return {
+      sourceScope: { kind: 'NARRATORS' as const, narratorIds: renderedNarratorIds },
+      remainingSourceScope: remainingNarratorIds.length
+        ? { kind: 'NARRATORS' as const, narratorIds: remainingNarratorIds }
+        : null,
+    };
   };
 
   const onEntryPointerDown = (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
@@ -527,8 +545,8 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       setLineOrderNotice('الأداة مشتقة من قاعدة عامة؛ استخدم Ctrl للسحب والنسخ، أو أنشئ تجاوزا محليا قبل نقلها.');
       return;
     }
-    const sourceScope = renderedScopeForEntry(line, entry);
-    if (!sourceScope) {
+    const sourceScopes = renderedScopeForEntry(line, entry);
+    if (!sourceScopes) {
       setLineOrderNotice('تعذّر تحديد نطاق القراء الظاهر لهذا الحكم؛ لم يتغير شيء.');
       return;
     }
@@ -540,7 +558,8 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       sourceLineId: line.id,
       sourceVariantId: entry.variantId,
       sourceAlternativeId: entry.alternativeId,
-      sourceScope,
+      sourceScope: sourceScopes.sourceScope,
+      remainingSourceScope: sourceScopes.remainingSourceScope,
       sourceLabel: entry.ruleLabel || entry.categoryLabel || 'الأداة المحددة',
       startClientX: event.clientX,
       startClientY: event.clientY,
@@ -609,6 +628,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       targetFaceKey,
       mode,
       sourceScope: active.sourceScope,
+      remainingSourceScope: active.remainingSourceScope,
     });
     setLineOrderNotice(notice);
   };
