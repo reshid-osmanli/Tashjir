@@ -43,6 +43,7 @@ import {
   type LineSegment,
   type Variant,
   type VariantAlternative,
+  type ReadingScope,
   type VerificationStatus,
   type ViewFilter,
 } from '@/types/tashjeer';
@@ -571,6 +572,7 @@ interface EditorState {
     sourceAlternativeId: string;
     targetFaceKey: string;
     mode: EntryTransferMode;
+    sourceScope?: ReadingScope;
   }) => string;
   clipboardNotice: string;
   /** ينسخ عدة أوجه من موضع واحد (تحديد بالنقر + Shift/Ctrl) — FR-ED-06. */
@@ -2419,7 +2421,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       set({ clipboard: null, clipboardNotice: 'النسخ بهذا المستوى غير متاح بعد؛ حُفظت البيانات دون تغيير.' });
     }
   },
-  transferEntryToLine: ({ sourceVariantId, sourceAlternativeId, targetFaceKey, mode }) => {
+  transferEntryToLine: ({ sourceVariantId, sourceAlternativeId, targetFaceKey, mode, sourceScope }) => {
     const document = get().document;
     if (!document) return 'لا يوجد مستند مفتوح.';
     const result = transferEntryToLine(
@@ -2428,7 +2430,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       sourceVariantId,
       sourceAlternativeId,
       targetFaceKey,
-      mode
+      mode,
+      sourceScope
     );
     if (result.error) {
       set({ clipboardNotice: result.error });
