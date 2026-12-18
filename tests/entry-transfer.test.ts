@@ -11,7 +11,7 @@ function alternative(id: string): VariantAlternative {
     text: `نص ${id}`,
     label: `وجه ${id}`,
     ruleLabel: `حكم ${id}`,
-    scope: { kind: 'NARRATORS', narratorIds: ['narrator-qalun'] },
+    scope: { kind: 'NARRATORS', narratorIds: ['narrator-qalun', 'narrator-warsh'] },
   };
 }
 
@@ -81,7 +81,8 @@ describe('نقل أو نسخ أداة واحدة من سطر', () => {
       source.id,
       'source-face-1',
       'target-difference::target-face',
-      'COPY'
+      'COPY',
+      { kind: 'NARRATORS', narratorIds: ['narrator-qalun'] }
     );
 
     expect(result.error).toBeUndefined();
@@ -95,6 +96,7 @@ describe('نقل أو نسخ أداة واحدة من سطر', () => {
       id: result.alternativeId,
       copiedFrom: 'source-face-1',
       source: 'editor',
+      scope: { kind: 'NARRATORS', narratorIds: ['narrator-qalun'] },
     });
     expect(result.alternativeId).not.toBe('source-face-1');
 
