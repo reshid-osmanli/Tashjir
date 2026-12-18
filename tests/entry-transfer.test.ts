@@ -138,6 +138,41 @@ describe('نقل أو نسخ أداة واحدة من سطر', () => {
     expect(result.document.links?.at(-1)?.kind).toBe('DIFFERENCE_TO_LINE');
   });
 
+  it('ينقل نطاق قارئ واحد فقط ويبقي بقية نطاق الوجه وعلاقاته في المصدر', () => {
+    const { document, source } = fixture();
+    const result = transferEntryToLine(
+      document,
+      document.variants,
+      source.id,
+      'source-face-1',
+      'target-difference::target-face',
+      'MOVE',
+      { kind: 'NARRATORS', narratorIds: ['narrator-qalun'] },
+      { kind: 'NARRATORS', narratorIds: ['narrator-warsh'] }
+    );
+
+    expect(result.error).toBeUndefined();
+    const sourceAfter = result.document.variants.find((item) => item.id === source.id)!;
+    const remainingFace = sourceAfter.alternatives.find((item) => item.id === 'source-face-1')!;
+    expect(remainingFace.scope).toEqual({ kind: 'NARRATORS', narratorIds: ['narrator-warsh'] });
+
+    const movedDifference = result.document.variants.find((item) => item.id === result.differenceId)!;
+    const movedFace = movedDifference.alternatives[0]!;
+    expect(movedFace.id).not.toBe('source-face-1');
+    expect(movedFace.copiedFrom).toBe('source-face-1');
+    expect(movedFace.scope).toEqual({ kind: 'NARRATORS', narratorIds: ['narrator-qalun'] });
+
+    // تبقى العلاقة على بقية النطاق، وتُنسخ علاقة مماثلة إلى الجزء المنقول.
+    expect(result.document.links?.[0]?.from).toEqual({
+      type: 'FACE',
+      id: 'source-difference::source-face-1',
+    });
+    expect(result.document.links?.[1]?.from).toEqual({
+      type: 'FACE',
+      id: `${result.differenceId}::${movedFace.id}`,
+    });
+  });
+
   it('يرفض إسقاط الأداة على سطر من الاختلاف نفسه دون تعديل المستند', () => {
     const { document, source } = fixture();
     const result = transferEntryToLine(
