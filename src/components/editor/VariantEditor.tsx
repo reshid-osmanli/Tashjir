@@ -236,14 +236,14 @@ export function VariantEditor({ variant, onClose, onGeneralize }: VariantEditorP
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {onGeneralize && variant.targetKind === 'CHARACTERS' && variant.characterRange && (
+            {onGeneralize && (
               <button data-ui-id="A1461"
                 type="button"
                 onClick={onGeneralize}
                 className="rounded-md border border-violet-300 bg-violet-50 px-3 py-1.5 text-sm text-violet-900 hover:bg-violet-100"
-                title="تحويل هذا الاختلاف إلى قاعدة تُطبَّق على كل المواضع المطابقة في المصحف"
+                title="إنشاء قاعدة عامة من هذا الموضع، ثم معاينة مطابقاتها وتتبعها في جميع آيات المصحف"
               >
-                تعميم على المصحف
+                تعميم وتتبع في المصحف
               </button>
             )}
             <button data-ui-id="A1462"
