@@ -585,25 +585,29 @@ export function generateClassicTashjeer(
 
   const finalOrderIndex = new Map(lines.map((line, index) => [line.id, index]));
   for (const line of lines) {
-    if (!line.orderTrace) continue;
+    // السطر اليدوي ليس له اختيار مولّد من حاصل ضرب الأوجه، لكن يجب أن يبقى
+    // قابلا لفتح التتبع حتى يعرف المحقق أنه أُضيف يدويا وكيف رتّب مع غيره.
+    const baseTrace: ClassicLineOrderTrace = line.orderTrace ?? {
+      mode: engine.lineComposition === 'PER_VARIANT' ? 'PER_VARIANT' : 'COMBINED',
+      choiceSlots: [],
+      adjustedByEditor: line.source === 'MANUAL',
+    };
     const before = engineOrderIndex.get(line.id);
     const after = finalOrderIndex.get(line.id);
     const localRank = localOrderRank.get(line.id);
     const globalKey = manualLineOrderKey(line);
     const globalRank = globalKey ? globalOrderRank.get(globalKey) : undefined;
-    const orderChanged = before !== undefined && after !== undefined && before !== after;
     line.orderTrace = {
-      ...line.orderTrace,
+      ...baseTrace,
       engineIndex: before,
       finalIndex: after,
-      ...(localRank !== undefined ? { documentOrderRank: localRank + 1 } : {}),
+      ...(localRank !== undefined ? { documentOrderRank: localRank + 1, overrideSource: 'DOCUMENT' as const } : {}),
       ...(globalRank !== undefined ? { globalOrderRank: globalRank + 1 } : {}),
-      ...(orderChanged && localOrderIds.length > 0
-        ? { overrideSource: 'DOCUMENT' }
-        : orderChanged && engine.manualLineOrderEnabled
-          ? { overrideSource: 'GLOBAL' }
-          : {}),
-      adjustedByEditor: (line.linkIds?.length ?? 0) > 0,
+      ...(localRank === undefined && globalRank !== undefined
+        ? { overrideSource: 'GLOBAL' as const }
+        : {}),
+      adjustedByEditor: line.source === 'MANUAL' || baseTrace.adjustedByEditor === true ||
+        (line.linkIds?.length ?? 0) > 0,
     };
   }
 
