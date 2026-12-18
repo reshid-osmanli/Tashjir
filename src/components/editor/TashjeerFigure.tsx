@@ -85,6 +85,12 @@ export function TashjeerFigure({
   onLineReorderPointerMove,
   onLineReorderPointerUp,
   onLineReorderPointerCancel,
+  onEntryPointerDown,
+  onEntryPointerMove,
+  onEntryPointerUp,
+  onEntryPointerCancel,
+  entryDropTargetLineId = null,
+  onExplainOrder,
   onLinePressed,
   onLinePressEnd,
   onLineFocus,
@@ -146,6 +152,13 @@ export function TashjeerFigure({
   onLineReorderPointerMove?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
   onLineReorderPointerUp?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
   onLineReorderPointerCancel?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
+  /** سحب حكم واحد بـ Ctrl: النسخ، ومع Ctrl+Shift النقل. */
+  onEntryPointerDown?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerMove?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerUp?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerCancel?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  entryDropTargetLineId?: string | null;
+  onExplainOrder?: (line: ClassicLine, nextLine: ClassicLine | null, index: number, total: number) => void;
   onLinePressed?: (line: ClassicLine) => void;
   onLinePressEnd?: () => void;
   onLineFocus?: (line: ClassicLine) => void;
@@ -186,6 +199,14 @@ export function TashjeerFigure({
             onReorderPointerMove={onLineReorderPointerMove}
             onReorderPointerUp={onLineReorderPointerUp}
             onReorderPointerCancel={onLineReorderPointerCancel}
+            onEntryPointerDown={onEntryPointerDown}
+            onEntryPointerMove={onEntryPointerMove}
+            onEntryPointerUp={onEntryPointerUp}
+            onEntryPointerCancel={onEntryPointerCancel}
+            entryDropTargetLineId={entryDropTargetLineId === line.id}
+            onExplainOrder={onExplainOrder}
+            nextLine={classic.lines[lineOrderIndex + 1] ?? null}
+            totalLines={classic.lines.length}
             fontSize={fontSize}
             showLabels={showLabels}
             showMadd={engine.showMaddColumn}
@@ -433,6 +454,14 @@ function ClassicLineShape({
   onReorderPointerMove,
   onReorderPointerUp,
   onReorderPointerCancel,
+  onEntryPointerDown,
+  onEntryPointerMove,
+  onEntryPointerUp,
+  onEntryPointerCancel,
+  entryDropTargetLineId = false,
+  onExplainOrder,
+  nextLine = null,
+  totalLines = 0,
   fontSize,
   showLabels,
   showMadd,
@@ -467,6 +496,14 @@ function ClassicLineShape({
   onReorderPointerMove?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
   onReorderPointerUp?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
   onReorderPointerCancel?: (line: ClassicLine, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerDown?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerMove?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerUp?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  onEntryPointerCancel?: (line: ClassicLine, entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => void;
+  entryDropTargetLineId?: boolean;
+  onExplainOrder?: (line: ClassicLine, nextLine: ClassicLine | null, index: number, total: number) => void;
+  nextLine?: ClassicLine | null;
+  totalLines?: number;
   fontSize: number;
   showLabels: boolean;
   showMadd: boolean;
@@ -577,6 +614,21 @@ function ClassicLineShape({
           pointerEvents="none"
         />
       )}
+      {entryDropTargetLineId && (
+        <rect
+          data-entry-drop-target="true"
+          x={Math.min(startX, line.guideStartX) - 10}
+          y={line.rowY - 20}
+          width={Math.max(Math.max(endX, line.guideEndX) - Math.min(startX, line.guideStartX), 1) + 20}
+          height={40}
+          rx={8}
+          fill="rgba(16,185,129,0.08)"
+          stroke="#059669"
+          strokeWidth={2.2}
+          strokeDasharray="6 3"
+          pointerEvents="none"
+        />
+      )}
       {isPulsing && (
         <rect
           x={Math.min(startX, line.guideStartX) - 6}
@@ -638,6 +690,11 @@ function ClassicLineShape({
           showMadd={showMadd}
           ruleFontSize={ruleFontSize}
           onClick={onEntryClick ? () => onEntryClick(entry) : undefined}
+          onPointerDown={onEntryPointerDown ? (event) => onEntryPointerDown(line, entry, event) : undefined}
+          onPointerMove={onEntryPointerMove ? (event) => onEntryPointerMove(line, entry, event) : undefined}
+          onPointerUp={onEntryPointerUp ? (event) => onEntryPointerUp(line, entry, event) : undefined}
+          onPointerCancel={onEntryPointerCancel ? (event) => onEntryPointerCancel(line, entry, event) : undefined}
+          entryDragEnabled={!isDisabled && Boolean(onEntryPointerDown)}
         />
       ))}
 
@@ -652,6 +709,51 @@ function ClassicLineShape({
           y={line.rowY}
           onReaderClick={onReaderClick}
         />
+      )}
+
+      {/* فتح أثر ترتيب السطر: يشرح المحرك سبب تقديم هذا السطر على التالي. */}
+      {onExplainOrder && line.orderTrace && !isDisabled && (
+        <g
+          data-ui-id="A2213"
+          data-ui-instance={line.id}
+          role="button"
+          tabIndex={0}
+          aria-label={'لماذا قُدّم هذا السطر على السطر التالي؟ الرتبة ' + toArabicDigits(lineOrderIndex + 1)}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onExplainOrder(line, nextLine, lineOrderIndex, totalLines);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              event.stopPropagation();
+              onExplainOrder(line, nextLine, lineOrderIndex, totalLines);
+            }
+          }}
+          style={{ cursor: 'pointer', outline: 'none' }}
+        >
+          <circle
+            cx={Math.max(endX, line.guideEndX) + 34}
+            cy={line.rowY - 1}
+            r={10}
+            fill={line.orderTrace.overrideSource ? '#f5f3ff' : '#eff6ff'}
+            stroke={line.orderTrace.overrideSource ? '#8b5cf6' : '#2563eb'}
+            strokeWidth={1.4}
+          />
+          <text
+            x={Math.max(endX, line.guideEndX) + 34}
+            y={line.rowY + 3}
+            textAnchor="middle"
+            fontSize={12}
+            fontWeight={800}
+            fill={line.orderTrace.overrideSource ? '#6d28d9' : '#1d4ed8'}
+            pointerEvents="none"
+          >
+            ?
+          </text>
+          <title>افتح أثر قرار المحرك: لماذا قُدّم هذا السطر؟</title>
+        </g>
       )}
 
       {/* حركات المد في الهامش الأيمن قبالة السطر، بالأرقام العربية */}
@@ -719,6 +821,11 @@ function ClassicEntryShape({
   showMadd,
   ruleFontSize,
   onClick,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
+  entryDragEnabled = false,
 }: {
   entry: ClassicLineEntry;
   rowY: number;
@@ -734,6 +841,11 @@ function ClassicEntryShape({
   showMadd: boolean;
   ruleFontSize: number;
   onClick?: () => void;
+  onPointerDown?: (event: ReactPointerEvent<SVGGElement>) => void;
+  onPointerMove?: (event: ReactPointerEvent<SVGGElement>) => void;
+  onPointerUp?: (event: ReactPointerEvent<SVGGElement>) => void;
+  onPointerCancel?: (event: ReactPointerEvent<SVGGElement>) => void;
+  entryDragEnabled?: boolean;
 }) {
   if (entry.marks.length === 0) return null;
 
@@ -762,6 +874,23 @@ function ClassicEntryShape({
       data-local-override={entry.hasLocalOverride || undefined}
       data-entry-rank={entry.orderRank}
       data-emphases={emphases.length}
+      onPointerDown={(event) => {
+        if (!entryDragEnabled || !(event.ctrlKey || event.metaKey)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onPointerDown?.(event);
+      }}
+      onPointerMove={(event) => {
+        if (entryDragEnabled) onPointerMove?.(event);
+      }}
+      onPointerUp={(event) => {
+        if (entryDragEnabled) onPointerUp?.(event);
+      }}
+      onPointerCancel={(event) => {
+        if (entryDragEnabled) onPointerCancel?.(event);
+      }}
+      onLostPointerCapture={(event) => onPointerCancel?.(event)}
+      style={{ cursor: entryDragEnabled ? 'copy' : 'pointer' }}
       onClick={
         onClick
           ? (event) => {
