@@ -117,7 +117,7 @@ function explainPair(
     const nextExplicit = firstExplicitRank(next);
     const details = previousExplicit !== null || nextExplicit !== null
       ? `الرتبة الصريحة: ${previousExplicit ?? 'غير مثبتة'} مقابل ${nextExplicit ?? 'غير مثبتة'}.`
-      : `مرساة المرور: الكلمة ${previousAnchor} (رتبتها ${previousRank}) مقابل الكلمة ${nextAnchor} (رتبتها ${nextRank}) في خطة القراءة من ${input.readingPlan.traversal === 'END_TO_START' ? 'آخر الآية إلى أولها' : 'أول الآية إلى آخرها'}.`;
+      : `مرساة المرور: الكلمة ${previousAnchor} (رتبتها ${previousRank ?? 'غير موجودة في الخطة'}) مقابل الكلمة ${nextAnchor} (رتبتها ${nextRank ?? 'غير موجودة في الخطة'}) في خطة القراءة من ${input.readingPlan.traversal === 'END_TO_START' ? 'آخر الآية إلى أولها' : 'أول الآية إلى آخرها'}.`;
     return [{
       id: 'locus-traversal',
       title: 'ترتيب مواضع الاختلاف',
@@ -201,9 +201,9 @@ function traversalAnchor(line: ClassicLine, input: EngineOrderTraceInput): numbe
   return variantTraversalAnchor(variant.startPosition, variant.endPosition, input.readingPlan.traversal);
 }
 
-function readingPositionRank(anchor: number, positions: number[]): number {
+function readingPositionRank(anchor: number, positions: number[]): number | null {
   const rank = positions.indexOf(anchor);
-  return rank >= 0 ? rank + 1 : 'غير موجود' as unknown as number;
+  return rank >= 0 ? rank + 1 : null;
 }
 
 function firstExplicitRank(line: ClassicLine): number | null {
