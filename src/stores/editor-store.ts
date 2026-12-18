@@ -1770,6 +1770,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const duplicate = (document.links ?? []).some((link) =>
       link.kind === 'ENTRY_TO_LINE' &&
       link.entryFaceKey === entryFaceKey &&
+      link.entryTargetLineId === targetLineId &&
       link.to.id === targetFaceKey &&
       link.relation === 'MERGE'
     );
@@ -1783,6 +1784,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       from: sourceEndpoint,
       to: { type: 'FACE', id: targetFaceKey },
       entryFaceKey,
+      entryTargetLineId: targetLineId,
       notes: mode === 'COPY'
         ? 'نسخ حكم مرئي واحد من سطر وإلحاقه بسطر آخر'
         : 'نقل حكم مرئي واحد فقط من السطر المصدر إلى السطر الهدف',
