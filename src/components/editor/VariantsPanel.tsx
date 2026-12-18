@@ -166,6 +166,55 @@ export function VariantsPanel() {
   const newVariantDraft = newVariantId ? document.variants.find((v) => v.id === newVariantId) : null;
 
   /**
+   * القاعدة العامة تحتاج نمطا حرفيا محددا. في اختلاف الكلمات نحوّل مدى
+   * الكلمات المتصل إلى حروفه كاملة، فلا نُعمّم عنوان الحكم وحده بلا شاهد.
+   * الاختلافات متعددة المواضع المتباعدة تحتاج إنشاء قاعدة مستقلة لكل نمط.
+   */
+  const generalizationRangeFor = (variant: Variant) => {
+    const loci = variant.loci ?? [];
+    if (loci.length > 1) return null;
+    const locus = loci[0];
+    const startPosition = locus?.startPosition ?? variant.startPosition;
+    const endPosition = locus?.endPosition ?? variant.endPosition;
+    const startWord = words.find((word) => word.position === startPosition);
+    const endWord = words.find((word) => word.position === endPosition);
+    if (!startWord || !endWord) return null;
+    return variant.characterRange ?? locus?.characterRange ?? {
+      start: { position: startPosition, characterIndex: 1 },
+      end: { position: endPosition, characterIndex: characterCount(endWord.text) },
+    };
+  };
+
+  const openGeneralization = (variant: Variant, closeEditor = false) => {
+    const range = generalizationRangeFor(variant);
+    const first = variant.alternatives.find((alternative) => !alternative.isBase);
+    if (!range || !first) {
+      setGlobalNotice('لا يمكن تعميم هذا الاختلاف تلقائيا: اختر موضعا متصلا ووجها غير أساسي أولا.');
+      return;
+    }
+    if (closeEditor) {
+      setEditingVariantId(null);
+      setCreatingNewVariant(false);
+      setNewVariantId(null);
+    }
+    setGlobalBuilderKind('CHARACTERS');
+    setGlobalBuilderRange(range);
+    setGlobalBuilderSeed({
+      title: variant.title,
+      category: variant.category,
+      scope: first.scope,
+      ruleLabel: first.ruleLabel ?? first.label,
+      maddHarakat: first.maddHarakat,
+      description: variant.description,
+      sourceRef: variant.sourceRef,
+      strengthDegreeId: first.strengthDegreeId,
+      strengthByNarrator: first.strengthByNarrator,
+      orderRank: variant.orderRank,
+    });
+    setShowGlobalBuilder(true);
+  };
+
+  /**
    * إنشاء اختلاف جديد فارغ من التحديد الحالي، ثم فتح محرره مباشرة.
    * هذا هو استبدال زر «الإنشاء الذكي» (A116) القديم — إنشاء مباشر بلا معالج.
    */
@@ -531,27 +580,8 @@ export function VariantsPanel() {
                 onRecitationModeChange={(recitationMode) => updateVariant(variant.id, { recitationMode })}
                 onEdit={() => setEditingVariantId(variant.id)}
                 onGeneralize={
-                  variant.targetKind === 'CHARACTERS' && variant.characterRange
-                    ? () => {
-                        // التعميم: نفس مدى الحروف يصبح قاعدة للمصحف كله،
-                        // وتنتقل بيانات الاختلاف ووجهه الأول إلى القاعدة.
-                        const first = variant.alternatives.find((alternative) => !alternative.isBase);
-                        setGlobalBuilderKind('CHARACTERS');
-                        setGlobalBuilderRange(variant.characterRange ?? null);
-                        setGlobalBuilderSeed({
-                          title: variant.title,
-                          category: variant.category,
-                          scope: first?.scope,
-                          ruleLabel: first?.ruleLabel ?? first?.label,
-                          maddHarakat: first?.maddHarakat,
-                          description: variant.description,
-                          sourceRef: variant.sourceRef,
-                          strengthDegreeId: first?.strengthDegreeId,
-                          strengthByNarrator: first?.strengthByNarrator,
-                          orderRank: variant.orderRank,
-                        });
-                        setShowGlobalBuilder(true);
-                      }
+                  generalizationRangeFor(variant) && variant.alternatives.some((alternative) => !alternative.isBase)
+                    ? () => openGeneralization(variant)
                     : undefined
                 }
                 onDelete={() => void requestDeleteItems({ kind: 'DIFFERENCE', ids: [variant.id] })}
@@ -573,30 +603,10 @@ export function VariantsPanel() {
             setNewVariantId(null);
           }}
           onGeneralize={
-            (editingVariant ?? newVariantDraft)?.targetKind === 'CHARACTERS' &&
-            (editingVariant ?? newVariantDraft)?.characterRange
-              ? () => {
-                  const v = editingVariant ?? newVariantDraft!;
-                  const first = v.alternatives.find((alternative) => !alternative.isBase);
-                  setEditingVariantId(null);
-                  setCreatingNewVariant(false);
-                  setNewVariantId(null);
-                  setGlobalBuilderKind('CHARACTERS');
-                  setGlobalBuilderRange(v.characterRange ?? null);
-                  setGlobalBuilderSeed({
-                    title: v.title,
-                    category: v.category,
-                    scope: first?.scope,
-                    ruleLabel: first?.ruleLabel ?? first?.label,
-                    maddHarakat: first?.maddHarakat,
-                    description: v.description,
-                    sourceRef: v.sourceRef,
-                    strengthDegreeId: first?.strengthDegreeId,
-                    strengthByNarrator: first?.strengthByNarrator,
-                    orderRank: v.orderRank,
-                  });
-                  setShowGlobalBuilder(true);
-                }
+            (editingVariant ?? newVariantDraft) &&
+            generalizationRangeFor(editingVariant ?? newVariantDraft!) &&
+            (editingVariant ?? newVariantDraft)!.alternatives.some((alternative) => !alternative.isBase)
+              ? () => openGeneralization(editingVariant ?? newVariantDraft!, true)
               : undefined
           }
         />
@@ -923,9 +933,9 @@ function VariantRow({
               type="button"
               onClick={onGeneralize}
               className="rounded border border-violet-300 px-2 py-1 text-[11px] text-violet-800 hover:bg-violet-50"
-              title="تحويل هذا الاختلاف الحرفي إلى قاعدة تُطبَّق على كل المصحف، مع نقل بياناته ودرجاته"
+              title="إنشاء قاعدة من موضع الكلمات أو الحروف، ومعاينة مطابقاتها في المصحف ثم تتبع كل موضع"
             >
-              تعميم على المصحف
+              تعميم وتتبع
             </button>
           )}
           <button data-ui-id="A1592"
