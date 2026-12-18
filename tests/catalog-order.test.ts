@@ -86,16 +86,18 @@ describe('إعادة تسمية قارئ لا تغيّر ترتيب القوائ
     expect(after).toEqual(['i-nafi', 'i-ibn-kathir', 'i-abu-amr']);
   });
 
-  it('ترتيب الرواة (طيبة أولا ثم order) يثبت بعد إعادة التسمية', async () => {
+  it('ترتيب الرواة يتبع ترتيب الإمام ثم ترتيب الراوي المحفوظ في لوحة الإدارة', async () => {
     const { catalogNarratorsInOrder } = await import('@/lib/transmissions/catalog');
     const before = catalogNarratorsInOrder({ imams, narrators, paths } as never).map((narrator) => narrator.id);
-    // ورش (طيبة 1) قبل قالون (طيبة 2) قبل البزي (طيبة 4) رغم الأبجدية.
-    expect(before).toEqual(['n-warsh', 'n-qalun', 'n-al-bazzi']);
-    const renamed = narrators.map((narrator) =>
-      narrator.id === 'n-al-bazzi' ? { ...narrator, name: 'آل بزي' } : narrator
+    expect(before).toEqual(['n-qalun', 'n-warsh', 'n-al-bazzi']);
+
+    const reordered = narrators.map((narrator) =>
+      narrator.id === 'n-warsh' ? { ...narrator, order: 1 }
+        : narrator.id === 'n-qalun' ? { ...narrator, order: 2 }
+          : narrator
     );
-    const after = catalogNarratorsInOrder({ imams, narrators: renamed, paths } as never).map((narrator) => narrator.id);
-    expect(after).toEqual(before);
+    const after = catalogNarratorsInOrder({ imams, narrators: reordered, paths } as never).map((narrator) => narrator.id);
+    expect(after).toEqual(['n-warsh', 'n-qalun', 'n-al-bazzi']);
   });
 
   it('طرق الراوي الواحد تثبت بعد إعادة تسمية أحدها', async () => {
