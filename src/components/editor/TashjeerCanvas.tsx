@@ -87,6 +87,8 @@ interface CanvasEntryTransferGesture {
   started: boolean;
   targetLineId: string | null;
   targetFaceKey: string | null;
+  targetWordPosition: number | null;
+  removeWindowListeners: () => void;
   element: SVGGElement;
 }
 
@@ -96,6 +98,7 @@ interface CanvasEntryTransferPreview {
   x: number;
   y: number;
   targetLineId: string | null;
+  targetWordPosition?: number | null;
 }
 
 interface TashjeerCanvasProps {
@@ -127,6 +130,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     if (lineOrderRaf.current !== null) window.cancelAnimationFrame(lineOrderRaf.current);
     if (active) active.element.style.touchAction = active.previousTouchAction;
     const entryTransfer = entryTransferGesture.current;
+    entryTransfer?.removeWindowListeners();
     if (entryTransfer?.element.hasPointerCapture(entryTransfer.pointerId)) {
       entryTransfer.element.releasePointerCapture(entryTransfer.pointerId);
     }
@@ -458,6 +462,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     const active = entryTransferGesture.current;
     if (!active) return;
     entryTransferGesture.current = null;
+    active.removeWindowListeners();
     if (releaseCapture && active.element.hasPointerCapture(active.pointerId)) {
       active.element.releasePointerCapture(active.pointerId);
     }
@@ -468,8 +473,13 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     clientX: number,
     clientY: number,
     active: CanvasEntryTransferGesture
-  ): { lineId: string; faceKey: string } | null => {
+  ): { kind: 'FACE'; lineId: string; faceKey: string; wordPosition: null } | { kind: 'WORD'; lineId: null; faceKey: null; wordPosition: number } | null => {
     const hit = window.document.elementFromPoint(clientX, clientY);
+    const wordNode = hit?.closest<SVGGElement>('[data-word-position]');
+    const wordPosition = Number(wordNode?.dataset.wordPosition);
+    if (wordNode && Number.isSafeInteger(wordPosition) && wordPosition > 0) {
+      return { kind: 'WORD', lineId: null, faceKey: null, wordPosition };
+    }
     const lineNode = hit?.closest<SVGGElement>('[data-line-id]');
     const lineId = lineNode?.dataset.lineId;
     if (!lineId || lineId === active.sourceLineId) return null;
@@ -485,7 +495,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       : renderedLine.entries.find((entry) => entry.variantId && entry.alternativeId);
     if (!targetEntry?.variantId || !targetEntry.alternativeId) return null;
     if (targetEntry.variantId === active.sourceVariantId) return null;
-    return { lineId, faceKey: `${targetEntry.variantId}::${targetEntry.alternativeId}` };
+    return { kind: 'FACE', lineId, faceKey: `${targetEntry.variantId}::${targetEntry.alternativeId}`, wordPosition: null };
   };
 
   const renderedScopeForEntry = (line: ClassicLine, entry: ClassicLineEntry) => {
@@ -575,10 +585,34 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       started: false,
       targetLineId: null,
       targetFaceKey: null,
+      targetWordPosition: null,
+      removeWindowListeners: () => undefined,
       element: event.currentTarget,
     };
     entryTransferGesture.current = active;
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* best-effort for SVG pointer capture */ }
+    const handleWindowMove = (nativeEvent: PointerEvent) => {
+      if (nativeEvent.pointerId !== active.pointerId) return;
+      nativeEvent.preventDefault();
+      updateEntryTransferAt(nativeEvent.pointerId, nativeEvent.clientX, nativeEvent.clientY);
+    };
+    const handleWindowUp = (nativeEvent: PointerEvent) => {
+      if (nativeEvent.pointerId !== active.pointerId) return;
+      nativeEvent.preventDefault();
+      finishEntryTransferAt(nativeEvent.pointerId, nativeEvent.clientX, nativeEvent.clientY);
+    };
+    const handleWindowCancel = (nativeEvent: PointerEvent) => {
+      if (nativeEvent.pointerId !== active.pointerId) return;
+      clearEntryTransferGesture();
+    };
+    window.addEventListener('pointermove', handleWindowMove, true);
+    window.addEventListener('pointerup', handleWindowUp, true);
+    window.addEventListener('pointercancel', handleWindowCancel, true);
+    active.removeWindowListeners = () => {
+      window.removeEventListener('pointermove', handleWindowMove, true);
+      window.removeEventListener('pointerup', handleWindowUp, true);
+      window.removeEventListener('pointercancel', handleWindowCancel, true);
+    };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* the window listeners also cover browsers without SVG capture */ }
     setEntryTransferPreview({
       mode,
       sourceLabel: active.sourceLabel,
@@ -588,45 +622,51 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     });
   };
 
-  const onEntryPointerMove = (_line: ClassicLine, _entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
+  const updateEntryTransferAt = (pointerId: number, clientX: number, clientY: number) => {
     const active = entryTransferGesture.current;
-    if (!active || active.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const distance = Math.hypot(event.clientX - active.startClientX, event.clientY - active.startClientY);
+    if (!active || active.pointerId !== pointerId) return;
+    const distance = Math.hypot(clientX - active.startClientX, clientY - active.startClientY);
     if (!active.started && distance < 6) return;
     active.started = true;
 
-    const target = entryDropTargetAt(event.clientX, event.clientY, active);
-    active.targetLineId = target?.lineId ?? null;
-    active.targetFaceKey = target?.faceKey ?? null;
+    const target = entryDropTargetAt(clientX, clientY, active);
+    active.targetLineId = target?.kind === 'FACE' ? target.lineId : null;
+    active.targetFaceKey = target?.kind === 'FACE'
+      ? target.faceKey
+      : target?.kind === 'WORD'
+        ? `WORD::${target.wordPosition}`
+        : null;
+    active.targetWordPosition = target?.kind === 'WORD' ? target.wordPosition : null;
     setEntryTransferPreview({
       mode: active.mode,
       sourceLabel: active.sourceLabel,
-      x: event.clientX,
-      y: event.clientY,
+      x: clientX,
+      y: clientY,
       targetLineId: active.targetLineId,
+      targetWordPosition: active.targetWordPosition,
     });
   };
 
-  const onEntryPointerUp = (_line: ClassicLine, _entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
+  const finishEntryTransferAt = (pointerId: number, clientX: number, clientY: number) => {
     const active = entryTransferGesture.current;
-    if (!active || active.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    event.stopPropagation();
-    // موضع الإفلات النهائي هو المرجع؛ لا نستخدم آخر هدف سابق إن انتهى المؤشر فوق فراغ.
-    const target = entryDropTargetAt(event.clientX, event.clientY, active);
-    const targetFaceKey = target?.faceKey ?? null;
-    const targetLineId = target?.lineId ?? null;
+    if (!active || active.pointerId !== pointerId) return;
+    // الموضع النهائي هو المرجع حتى عند فقد حدث pointerup فوق كلمة A1446.
+    const target = entryDropTargetAt(clientX, clientY, active);
+    const targetKey = target?.kind === 'FACE'
+      ? target.faceKey
+      : target?.kind === 'WORD'
+        ? `WORD::${target.wordPosition}`
+        : null;
+    const targetLineId = target?.kind === 'FACE' ? target.lineId : null;
     const wasDragging = active.started;
     const mode = active.mode;
     clearEntryTransferGesture();
     if (!wasDragging) return;
-    if (!targetFaceKey || !targetLineId) {
-      setLineOrderNotice('أفلت الأداة فوق سطر آخر صالح؛ لم يتغير شيء.');
+    if (!targetKey) {
+      setLineOrderNotice('أفلت الحكم فوق سطر A1450 آخر أو كلمة من A1446؛ لم يتغير شيء.');
       return;
     }
-    if (document?.lines?.some((saved) => saved.locked && (saved.id === active.sourceLineId || saved.id === targetLineId))) {
+    if (document?.lines?.some((saved) => saved.locked && (saved.id === active.sourceLineId || (targetLineId && saved.id === targetLineId)))) {
       setLineOrderNotice('السطر المصدر أو الهدف مقفل؛ لم يتغير شيء.');
       return;
     }
@@ -634,12 +674,26 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
     const notice = useEditorStore.getState().transferEntryToLine({
       sourceVariantId: active.sourceVariantId,
       sourceAlternativeId: active.sourceAlternativeId,
-      targetFaceKey,
+      targetFaceKey: targetKey,
       mode,
       sourceScope: active.sourceScope,
       remainingSourceScope: active.remainingSourceScope,
     });
     setLineOrderNotice(notice);
+  };
+
+  const onEntryPointerMove = (_line: ClassicLine, _entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
+    if (!entryTransferGesture.current || entryTransferGesture.current.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    updateEntryTransferAt(event.pointerId, event.clientX, event.clientY);
+  };
+
+  const onEntryPointerUp = (_line: ClassicLine, _entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
+    if (!entryTransferGesture.current || entryTransferGesture.current.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    finishEntryTransferAt(event.pointerId, event.clientX, event.clientY);
   };
 
   const onEntryPointerCancel = (_line: ClassicLine, _entry: ClassicLineEntry, event: ReactPointerEvent<SVGGElement>) => {
@@ -1035,6 +1089,7 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
             lineOrderDrag={lineOrderDrag}
             canReorderLines={canReorderLines}
             entryDropTargetLineId={entryTransferPreview?.targetLineId ?? null}
+            entryDropTargetWordPosition={entryTransferPreview?.targetWordPosition ?? null}
             onEntryPointerDown={onEntryPointerDown}
             onEntryPointerMove={onEntryPointerMove}
             onEntryPointerUp={onEntryPointerUp}
@@ -1082,7 +1137,11 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
           </p>
           <p className="mt-0.5 truncate text-xs font-semibold text-slate-800">{entryTransferPreview.sourceLabel}</p>
           <p className="mt-1 text-[10px] text-slate-500">
-            {entryTransferPreview.targetLineId ? 'أفلت الآن لإلحاقها بالسطر المضيء' : 'حرّكها فوق سطر آخر لإظهار وجهة الإفلات'}
+            {entryTransferPreview.targetWordPosition
+              ? `أفلت على الكلمة ${ar(entryTransferPreview.targetWordPosition)} لنقل الحكم إليها مستقلا`
+              : entryTransferPreview.targetLineId
+                ? 'أفلت الآن لإلحاقها بالسطر المضيء'
+                : 'حرّكها فوق سطر A1450 آخر أو كلمة من A1446'}
           </p>
         </div>
       )}
