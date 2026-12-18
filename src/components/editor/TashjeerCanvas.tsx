@@ -530,7 +530,34 @@ export function TashjeerCanvas({ fontSize = 34, readOnly = false }: TashjeerCanv
       const exactEntry = hitVariantId && hitAlternativeId
         ? renderedLine.entries.find((entry) => entry.variantId === hitVariantId && entry.alternativeId === hitAlternativeId)
         : undefined;
-      const targetEntry = exactEntry ?? renderedLine.entries.find((entry) => entry.variantId && entry.alternativeId);
+      // إذا لم يكن الإسقاط فوق وجه مرسوم بعينه، نختار أقرب حكم أفقيا
+      // إلى نقطة الإفلات، لا أول حكم في السطر المركّب.
+      let dropX: number | null = null;
+      const screenMatrix = svg.getScreenCTM();
+      if (screenMatrix) {
+        try {
+          const screenPoint = svg.createSVGPoint();
+          screenPoint.x = clientX;
+          screenPoint.y = clientY;
+          const viewPoint = screenPoint.matrixTransform(screenMatrix.inverse());
+          dropX = (viewPoint.x - pan.x) / zoom;
+        } catch {
+          dropX = null;
+        }
+      }
+      const candidates = renderedLine.entries.filter((entry) => entry.variantId && entry.alternativeId);
+      const targetEntry = exactEntry ?? (dropX === null
+        ? candidates[0]
+        : candidates.reduce<ClassicLineEntry | undefined>((closest, entry) => {
+            const distance = entry.marks.length
+              ? Math.min(...entry.marks.map((mark) => Math.abs(mark.x - dropX!)))
+              : Number.POSITIVE_INFINITY;
+            if (!closest) return entry;
+            const closestDistance = closest.marks.length
+              ? Math.min(...closest.marks.map((mark) => Math.abs(mark.x - dropX!)))
+              : Number.POSITIVE_INFINITY;
+            return distance < closestDistance ? entry : closest;
+          }, undefined));
       if (!targetEntry?.variantId || !targetEntry.alternativeId) continue;
       if (targetEntry.variantId === active.sourceVariantId) continue;
       return { kind: 'FACE', lineId, faceKey: `${targetEntry.variantId}::${targetEntry.alternativeId}`, wordPosition: null };
